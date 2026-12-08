@@ -20,6 +20,9 @@ model User {
   steamAccount SteamAccount?
   steamAuthAttempts SteamAuthAttempt[]
   steamPreviews SteamImportPreview[]
+  steamIgnores SteamIgnore[]
+  steamBatches SteamBatch[]
+  collections GameCollection[]
 }
 
 model Session {
@@ -136,6 +139,7 @@ model UserGameProfile {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
   metadata UserGameMetadata?
   steamLinks SteamImportLink[]
+  collectionMembers CollectionMember[]
   @@unique([userId, gameId])
   @@index([userId, status])
 }
@@ -263,4 +267,50 @@ model SteamImportLink {
   item LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
   @@unique([userId, steamId, appid])
   @@index([libraryItemId])
+}
+
+// Survives removal of the ownership and disconnection of the Steam account.
+model SteamIgnore {
+  id String @id
+  userId String
+  steamId String
+  appid BigInt
+  title String
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, steamId, appid])
+}
+
+model SteamBatch {
+  id String @id
+  userId String
+  steamId String
+  kind String
+  succeeded Boolean
+  startedAt DateTime
+  finishedAt DateTime
+  itemsJson String
+  error String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, finishedAt])
+}
+
+model GameCollection {
+  id String @id
+  userId String
+  name String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  members CollectionMember[]
+  @@unique([userId, id])
+  @@unique([userId, name])
+}
+
+model CollectionMember {
+  userId String
+  collectionId String
+  gameId String
+  collection GameCollection @relation(fields: [userId, collectionId], references: [userId, id], onDelete: Cascade)
+  profile UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
+  @@id([userId, collectionId, gameId])
+  @@index([userId, gameId])
 }

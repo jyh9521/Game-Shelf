@@ -17,9 +17,9 @@ const legacy = {
   relationHistory: [],
   fieldHistory: [],
 };
-test("v3 migrates to portable v4 without trusting a Steam identity", () => {
+test("v3 migrates to portable v5 without trusting a Steam identity", () => {
   const backup = backupSchema.parse(legacy);
-  assert.equal(backup.schema_version, 4);
+  assert.equal(backup.schema_version, 5);
   assert.deepEqual(backup.steamLinks, []);
   assert.equal(
     backupSchema.safeParse({ ...backup, steamAccount: { steamId: "76561198000000001" } }).success,

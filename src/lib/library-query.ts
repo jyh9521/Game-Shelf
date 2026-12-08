@@ -39,6 +39,7 @@ const query = z
     favorite: z.enum(["true", "false"]).default("false"),
     sort: z.enum(librarySorts).default("added_desc"),
     rating: optionalEnum(libraryRatings),
+    collection: z.string().max(100).optional(),
     genre: z.preprocess((v) => (v === "" ? undefined : v), z.string().max(500).optional()),
     unclassified: z.enum(["true", "false"]).default("false"),
     year: optionalYear,
@@ -86,6 +87,9 @@ export function buildLibraryQuery(params: URLSearchParams, userId: string) {
     ...(data.status ? { status: data.status } : {}),
     ...(data.favorite === "true" ? { favorite: true } : {}),
     ...(data.rating ? { rating: data.rating === "unrated" ? null : Number(data.rating) } : {}),
+    ...(data.collection
+      ? { collectionMembers: { some: { collectionId: data.collection, userId } } }
+      : {}),
     ...(search || genre !== undefined
       ? {
           metadata: {

@@ -20,7 +20,8 @@ import {
   type MetadataField,
 } from "./metadata-domain";
 import { fieldEventData, serializeFieldEvent } from "./game-metadata";
-import { steamLinkRecord } from "./steam-import-domain";
+import { steamIgnoreRecord, steamLinkRecord } from "./steam-import-domain";
+import { collectionName } from "./collections";
 const id = z.string().min(1).max(100);
 const timestamp = z.iso.datetime();
 const nullableSeconds = z.number().int().min(0).max(2147483647).nullable();
@@ -139,8 +140,18 @@ const backupV3 = backupV2
 const backupV4 = backupV3
   .extend({ schema_version: z.literal(4), steamLinks: z.array(steamLinkRecord).max(300000) })
   .strict();
+const collectionRecord = z
+  .object({ id, name: collectionName, gameIds: z.array(id).max(100000) })
+  .strict();
+const backupV5 = backupV4
+  .extend({
+    schema_version: z.literal(5),
+    steamIgnores: z.array(steamIgnoreRecord).max(300000),
+    collections: z.array(collectionRecord).max(100000),
+  })
+  .strict();
 function validateLocks(
-  b: z.infer<typeof backupV3> | z.infer<typeof backupV4>,
+  b: Pick<z.infer<typeof backupV3>, "games" | "profiles">,
   ctx: z.RefinementCtx,
 ) {
   const games = new Map(b.games.map((game) => [game.id, game]));
@@ -162,25 +173,20 @@ function validateLocks(
 }
 // Old versions gain empty link data; no backup can restore account authentication.
 export const backupSchema = z
-  .discriminatedUnion("schema_version", [backupV1, backupV2, backupV3, backupV4])
+  .discriminatedUnion("schema_version", [backupV1, backupV2, backupV3, backupV4, backupV5])
   .superRefine((b, ctx) => {
-    if (b.schema_version >= 3)
-      validateLocks(b as z.infer<typeof backupV3> | z.infer<typeof backupV4>, ctx);
+    if ("fieldHistory" in b) validateLocks(b, ctx);
   })
-  .transform((b) => {
-    if (b.schema_version === 4) return b;
-    if (b.schema_version === 3) return { ...b, schema_version: 4 as const, steamLinks: [] };
-    if (b.schema_version === 2)
-      return { ...b, schema_version: 4 as const, fieldHistory: [], steamLinks: [] };
-    return {
-      ...b,
-      schema_version: 4 as const,
-      relations: [],
-      relationHistory: [],
-      fieldHistory: [],
-      steamLinks: [],
-    };
-  });
+  .transform((b) => ({
+    ...b,
+    schema_version: 5 as const,
+    relations: "relations" in b ? b.relations : [],
+    relationHistory: "relationHistory" in b ? b.relationHistory : [],
+    fieldHistory: "fieldHistory" in b ? b.fieldHistory : [],
+    steamLinks: "steamLinks" in b ? b.steamLinks : [],
+    steamIgnores: "steamIgnores" in b ? b.steamIgnores : [],
+    collections: "collections" in b ? b.collections : [],
+  }));
 export type Backup = z.infer<typeof backupSchema>;
 export function validateReferences(b: Backup) {
   const sets = new Map<string, Set<string>>();
@@ -197,6 +203,8 @@ export function validateReferences(b: Backup) {
     "relationHistory",
     "fieldHistory",
     "steamLinks",
+    "steamIgnores",
+    "collections",
   ] as const) {
     const ids = b[name].map((v) => v.id);
     if (new Set(ids).size !== ids.length) throw new Error(`${name} 存在重复 ID`);
@@ -205,7 +213,7 @@ export function validateReferences(b: Backup) {
   const ref = (name: string, key: string) => {
     if (!sets.get(name)?.has(key)) throw new Error(`悬空引用：${name}`);
   };
-  for (const list of [b.platforms, b.stores])
+  for (const list of [b.platforms, b.stores, b.collections])
     if (new Set(list.map((v) => v.name)).size !== list.length) throw new Error("名称重复");
   const releaseKeys = new Set<string>();
   for (const r of b.releases) {
@@ -226,6 +234,7 @@ export function validateReferences(b: Backup) {
   const editionMap = new Map(b.editions.map((e) => [e.id, e.releaseId]));
   const releaseMap = new Map(b.releases.map((r) => [r.id, r.gameId]));
   const keys = new Set<string>();
+  const ownedGames = new Set<string>();
   for (const c of b.contents) {
     ref("items", c.libraryItemId);
     ref("releases", c.releaseId);
@@ -236,12 +245,17 @@ export function validateReferences(b: Backup) {
     const k = JSON.stringify([c.libraryItemId, c.releaseId]);
     if (keys.has(k)) throw new Error("内容关系重复");
     keys.add(k);
+    ownedGames.add(JSON.stringify([c.libraryItemId, releaseMap.get(c.releaseId)]));
   }
   const profiles = new Set<string>();
   for (const p of b.profiles) {
     ref("games", p.gameId);
     if (profiles.has(p.gameId)) throw new Error("作品档案重复");
     profiles.add(p.gameId);
+  }
+  for (const c of b.collections) {
+    if (new Set(c.gameIds).size !== c.gameIds.length) throw new Error("合集内作品重复");
+    if (c.gameIds.some((gameId) => !profiles.has(gameId))) throw new Error("合集成员缺少个人档案");
   }
   const populatedItems = new Set(b.contents.map((c) => c.libraryItemId));
   for (const i of b.items) if (!populatedItems.has(i.id)) throw new Error("库条目缺少内容");
@@ -261,13 +275,13 @@ export function validateReferences(b: Backup) {
     const key = JSON.stringify([link.steamId, link.appid]);
     if (steamKeys.has(key)) throw new Error("Steam AppID 关联重复");
     steamKeys.add(key);
-    if (
-      !b.contents.some(
-        (c) =>
-          c.libraryItemId === link.libraryItemId && releaseMap.get(c.releaseId) === link.gameId,
-      )
-    )
+    if (!ownedGames.has(JSON.stringify([link.libraryItemId, link.gameId])))
       throw new Error("Steam 关联缺少对应拥有内容");
+  }
+  for (const rule of b.steamIgnores) {
+    const key = JSON.stringify([rule.steamId, rule.appid]);
+    if (steamKeys.has(key)) throw new Error("Steam 忽略规则与其他规则或已有关联重复");
+    steamKeys.add(key);
   }
   validateRelationGraph(b.relations);
   validateRelationHistory(b.relations, b.relationHistory);
@@ -305,7 +319,7 @@ export async function exportBackup(userId: string): Promise<Backup> {
     const gamesByProfile = new Map(profiles.map((p) => [p.id, p.gameId]));
     return backupSchema.parse({
       format: "gameshelf",
-      schema_version: 4,
+      schema_version: 5,
       exportedAt: new Date().toISOString(),
       platforms: await tx.platform.findMany(),
       stores: await tx.store.findMany(),
@@ -345,6 +359,23 @@ export async function exportBackup(userId: string): Promise<Backup> {
           createdAt: link.createdAt.toISOString(),
         }),
       ),
+      steamIgnores: (await tx.steamIgnore.findMany({ where: { userId } })).map(
+        ({ userId, ...rule }) => ({
+          ...rule,
+          appid: Number(rule.appid),
+          createdAt: rule.createdAt.toISOString(),
+        }),
+      ),
+      collections: (
+        await tx.gameCollection.findMany({
+          where: { userId },
+          select: {
+            id: true,
+            name: true,
+            members: { select: { gameId: true }, orderBy: { gameId: "asc" } },
+          },
+        })
+      ).map(({ members, ...c }) => ({ ...c, gameIds: members.map((m) => m.gameId) })),
       fieldHistory: history.map((e) => serializeFieldEvent(e, gamesByProfile.get(e.profileId)!)),
     });
   });
@@ -354,7 +385,9 @@ export async function restoreBackup(b: Backup, userId: string) {
   // 忽略文件中对象键与实体排列顺序，让同一份内容可幂等重试。
   const canonical = (value: unknown): unknown => {
     if (Array.isArray(value))
-      return [...value].sort((a, b) => String(a.id).localeCompare(String(b.id))).map(canonical);
+      return [...value]
+        .sort((a, b) => String(a.id ?? a).localeCompare(String(b.id ?? b)))
+        .map(canonical);
     if (value && typeof value === "object")
       return Object.fromEntries(
         Object.entries(value)
@@ -365,12 +398,18 @@ export async function restoreBackup(b: Backup, userId: string) {
   };
   const importId = hashToken(userId + JSON.stringify(canonical({ ...b, exportedAt: "" })));
   const compatibleIds = [importId];
-  const { steamLinks, ...v3 } = b;
-  if (!steamLinks.length)
+  const { steamIgnores, collections, ...v4 } = b;
+  const fitsV4 = !steamIgnores.length && !collections.length;
+  if (fitsV4)
+    compatibleIds.push(
+      hashToken(userId + JSON.stringify(canonical({ ...v4, schema_version: 4, exportedAt: "" }))),
+    );
+  const { steamLinks, ...v3 } = v4;
+  if (fitsV4 && !steamLinks.length)
     compatibleIds.push(
       hashToken(userId + JSON.stringify(canonical({ ...v3, schema_version: 3, exportedAt: "" }))),
     );
-  if (!steamLinks.length && !b.fieldHistory.length) {
+  if (fitsV4 && !steamLinks.length && !b.fieldHistory.length) {
     const { fieldHistory, ...v2 } = v3;
     compatibleIds.push(
       hashToken(userId + JSON.stringify(canonical({ ...v2, schema_version: 2, exportedAt: "" }))),
@@ -396,7 +435,12 @@ export async function restoreBackup(b: Backup, userId: string) {
     async (tx) => {
       if (await tx.backupImport.findFirst({ where: { id: { in: compatibleIds }, userId } }))
         return { duplicate: true, games: 0, items: 0, relations: 0 };
-      if ((await tx.game.count()) || (await tx.libraryItem.count()))
+      if (
+        (await tx.game.count()) ||
+        (await tx.libraryItem.count()) ||
+        (await tx.steamIgnore.count()) ||
+        (await tx.gameCollection.count())
+      )
         throw new Error("恢复要求空库，请先导出当前数据或使用新实例");
       await tx.platform.deleteMany();
       await tx.store.deleteMany();
@@ -432,6 +476,20 @@ export async function restoreBackup(b: Backup, userId: string) {
       await tx.steamImportLink.createMany({
         data: b.steamLinks.map((link) => ({ ...link, appid: BigInt(link.appid), userId })),
       });
+      await tx.steamIgnore.createMany({
+        data: b.steamIgnores.map((rule) => ({ ...rule, appid: BigInt(rule.appid), userId })),
+      });
+      await tx.gameCollection.createMany({
+        data: b.collections.map(({ id, name }) => ({ id, name, userId })),
+      });
+      await tx.collectionMember.createMany({
+        data: b.collections.flatMap((c) =>
+          c.gameIds.map((gameId) => ({ userId, collectionId: c.id, gameId })),
+        ),
+      });
+      await tx.steamAuthAttempt.deleteMany({ where: { userId } });
+      await tx.steamImportPreview.deleteMany({ where: { userId } });
+      await tx.steamAccount.deleteMany({ where: { userId } });
       await tx.backupImport.create({ data: { id: importId, userId } });
       return {
         duplicate: false,

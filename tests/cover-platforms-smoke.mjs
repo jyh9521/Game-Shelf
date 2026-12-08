@@ -295,7 +295,7 @@ try {
     assert.deepEqual(outside, []);
 
     const backup = await api("backup");
-    assert.equal(backup.schema_version, 4);
+    assert.equal(backup.schema_version, 5);
     await api("backup/preview", "POST", backup);
     await api(gamePath, "DELETE");
     await api("backup/restore", "POST", backup);
@@ -303,7 +303,7 @@ try {
     console.log(
       "MODIFIED PASS HTTP=" +
         checks +
-        " Zelda-21202-cover=selected-and-saved platform-code=editable cascade=preserved delete=unused-only permissions=pass backup=v4 UI=desktop,390px",
+        " Zelda-21202-cover=selected-and-saved platform-code=editable cascade=preserved delete=unused-only permissions=pass backup=v5 UI=desktop,390px",
     );
   }
   console.log("QA_ARTIFACTS=" + dir);

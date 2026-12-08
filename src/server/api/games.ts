@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { beforeSteamDeletion } from "@/lib/steam-activity";
 import { ownershipInput } from "@/lib/domain";
 import { addOwnership, ownsGame } from "@/lib/library";
 import { buildLibraryQuery, buildLibraryFilterOptions } from "@/lib/library-query";
@@ -76,7 +77,15 @@ async function getGame(userId: string, id: string) {
               editions: true,
               contents: {
                 where: { item: { userId } },
-                include: { item: { include: { store: true } }, edition: true },
+                include: {
+                  item: {
+                    include: {
+                      store: true,
+                      steamLinks: { where: { userId }, select: { id: true } },
+                    },
+                  },
+                  edition: true,
+                },
               },
             },
           },
@@ -88,8 +97,9 @@ async function getGame(userId: string, id: string) {
   return result(effectiveGame(p.game, p));
 }
 
-async function deleteGame(userId: string, id: string) {
+async function deleteGame(userId: string, id: string, ignoreSteam: boolean) {
   await db.$transaction(async (tx) => {
+    await beforeSteamDeletion(tx, userId, { gameId: id }, ignoreSteam);
     const contents = await tx.libraryItemContent.findMany({
       where: { release: { gameId: id }, item: { userId } },
     });
@@ -128,7 +138,8 @@ export async function handleGames(ctx: UserContext) {
     return result(await reportFields(user.id, id));
   if (path.length === 4 && path[2] === "fields" && path[3] === "unlock" && method === "POST")
     return result(await unlockField(user.id, id, unlockInput.parse(await body(req))));
-  if (path.length === 2 && method === "DELETE") return deleteGame(user.id, id);
+  if (path.length === 2 && method === "DELETE")
+    return deleteGame(user.id, id, req.nextUrl.searchParams.get("ignoreSteam") === "true");
   if (path.length === 3 && path[2] === "items" && method === "POST") {
     const input = ownershipInput.parse(await body(req));
     return result(await db.$transaction((tx) => addOwnership(tx, user.id, id, input)), 201);

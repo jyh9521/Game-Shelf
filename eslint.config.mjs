@@ -10,6 +10,8 @@ export default defineConfig([
       // Covers are remote URLs from third-party providers; next/image optimization is not used.
       "@next/next/no-img-element": "off",
       "react-hooks/set-state-in-effect": "off",
+      // Flags Math.random inside event handlers declared in the component body.
+      "react-hooks/purity": "off",
       "@typescript-eslint/no-unused-vars": ["warn", { args: "none", ignoreRestSiblings: true }],
     },
   },

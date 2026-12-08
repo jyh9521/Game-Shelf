@@ -1,0 +1,118 @@
+import { defaultPlatforms, defaultStores } from "./domain";
+import type { QueueGame } from "./play-queue";
+
+const pc = { id: "PC", name: "PC" },
+  ns = { id: "NS1", name: "Nintendo Switch" };
+const weekend = { id: "weekend", name: "周末想玩" },
+  explore = { id: "explore", name: "探索与解谜" };
+export const demoGames: QueueGame[] = [
+  {
+    id: "tide",
+    title: "潮汐邮局",
+    genre: "海岛冒险",
+    status: "BACKLOG",
+    favorite: true,
+    platforms: [pc, ns],
+    collections: [weekend],
+    coverUrl: "/demo-covers/tide.webp",
+  },
+  {
+    id: "orbit",
+    title: "环星观测站",
+    genre: "天文解谜",
+    status: "UNPLAYED",
+    favorite: false,
+    platforms: [pc],
+    collections: [explore],
+    coverUrl: "/demo-covers/orbit.webp",
+  },
+  {
+    id: "rail",
+    title: "山间末班车",
+    genre: "铁路策略",
+    status: "BACKLOG",
+    favorite: true,
+    platforms: [ns],
+    collections: [weekend],
+    coverUrl: "/demo-covers/rail.webp",
+  },
+  {
+    id: "lantern",
+    title: "提灯的旅人",
+    genre: "森林探索",
+    status: "UNPLAYED",
+    favorite: false,
+    platforms: [pc, ns],
+    collections: [explore],
+    coverUrl: "/demo-covers/lantern.webp",
+  },
+];
+
+export function demoBackup(origin: string) {
+  const date = "2026-12-01T00:00:00.000Z";
+  const releases = demoGames.flatMap((g) =>
+    g.platforms.map((p) => ({
+      id: g.id + "-" + p.id,
+      gameId: g.id,
+      platformId: p.id,
+      region: "",
+      releaseDate: "",
+    })),
+  );
+  const copies = [...releases, releases.find((r) => r.gameId === "rail")!];
+  return {
+    format: "gameshelf",
+    schema_version: 5,
+    exportedAt: date,
+    platforms: defaultPlatforms.map(([id, name]) => ({ id, name })),
+    stores: defaultStores.map(([id, name]) => ({ id, name })),
+    games: demoGames.map((g) => ({
+      id: g.id,
+      title: g.title,
+      genre: g.genre,
+      coverUrl: new URL(g.coverUrl, origin).href,
+      createdAt: date,
+      updatedAt: date,
+    })),
+    releases,
+    editions: [],
+    items: copies.map((r, i) => ({
+      id: "copy-" + i,
+      storeId: r.platformId === "PC" ? "GOG" : r.gameId === "rail" ? "PHYSICAL" : "NINTENDO",
+      mediaType: r.gameId === "rail" ? "PHYSICAL" : "DIGITAL",
+      accessStatus: "ACTIVE",
+      acquisitionType:
+        r.gameId === "orbit" || r.id === "tide-NS1"
+          ? "SUBSCRIPTION"
+          : r.id === "lantern-PC"
+            ? "UNKNOWN"
+            : "PURCHASE",
+      sourceTotalSeconds: null,
+      createdAt: date,
+    })),
+    contents: copies.map((r, i) => ({
+      id: "content-" + i,
+      libraryItemId: "copy-" + i,
+      releaseId: r.id,
+      editionId: null,
+    })),
+    profiles: demoGames.map((g) => ({
+      id: "profile-" + g.id,
+      gameId: g.id,
+      status: g.status,
+      favorite: g.favorite,
+      rating: null,
+      memo: "",
+      overridesJson: "{}",
+    })),
+    collections: [
+      { id: "weekend", name: "周末想玩", gameIds: ["tide", "rail"] },
+      { id: "explore", name: "探索与解谜", gameIds: ["orbit", "lantern"] },
+    ],
+    relations: [],
+    relationHistory: [],
+    fieldHistory: [],
+    steamLinks: [],
+    steamIgnores: [],
+  };
+}

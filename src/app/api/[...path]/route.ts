@@ -11,6 +11,7 @@ import {
 import { handlePublic, handleSession } from "@/server/api/auth";
 import { handleCatalog } from "@/server/api/catalog";
 import { handleSteam } from "@/server/api/steam";
+import { handleCollections } from "@/server/api/collections";
 import { handleMetadata } from "@/server/api/metadata";
 import { handleGames } from "@/server/api/games";
 import { handleLibrary } from "@/server/api/library";
@@ -24,6 +25,7 @@ const userHandlers: Handler<UserContext>[] = [
   handleSession,
   handleCatalog,
   handleSteam,
+  handleCollections,
   handleMetadata,
   handleGames,
   handleLibrary,

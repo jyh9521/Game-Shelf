@@ -17,10 +17,15 @@ export async function handleBackup({ req, key, method, user }: UserContext) {
       relations: b.relations.length,
       relationHistory: b.relationHistory.length,
       steamLinks: b.steamLinks.length,
+      steamIgnores: b.steamIgnores.length,
       fieldHistory: b.fieldHistory.length,
       schemaVersion: b.schema_version,
-      migratedFrom: raw.schema_version === 4 ? null : raw.schema_version,
-      empty: (await db.game.count()) === 0,
+      collections: b.collections.length,
+      migratedFrom: raw.schema_version === b.schema_version ? null : raw.schema_version,
+      empty:
+        (await db.game.count()) === 0 &&
+        (await db.steamIgnore.count()) === 0 &&
+        (await db.gameCollection.count()) === 0,
     });
   }
   if (key === "backup/restore" && method === "POST")

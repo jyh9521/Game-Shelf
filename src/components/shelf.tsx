@@ -14,6 +14,8 @@ import { FieldHistory } from "./field-history";
 import { SourceLink } from "./metadata-lookup";
 import { PlatformManager, type PlatformEntry } from "./platform-manager";
 import { SteamLibraryPreview } from "./steam-preview";
+import { Overview, GameCollections, type BrowseFilter } from "./collection-overview";
+import { PlayPicker } from "./play-picker";
 import {
   effectiveSeconds,
   statuses,
@@ -39,6 +41,8 @@ const emptyCatalog: Catalog = {
 };
 const viewLabels = {
   library: "游戏库",
+  overview: "收藏总览",
+  picker: "下一款玩什么",
   platforms: "平台管理",
   backup: "备份与恢复",
   steam: "Steam 预览",
@@ -67,6 +71,7 @@ type Item = {
   sourceTotalSeconds: number | null;
   manualExtraSeconds: number;
   store: { name: string } | null;
+  steamLinks?: { id: string }[];
 };
 type Game = Metadata & {
   id: string;
@@ -83,6 +88,8 @@ type Game = Metadata & {
 };
 type BackupPreview = {
   steamLinks: number;
+  steamIgnores: number;
+  collections: number;
   games: number;
   items: number;
   relations: number;
@@ -263,6 +270,9 @@ export default function Shelf() {
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const requestId = useRef(0);
   const [libraryRevision, setLibraryRevision] = useState(0);
+  const [collection, setCollection] = useState<BrowseFilter["collection"]>();
+  const [pickerCollection, setPickerCollection] = useState("");
+  const [removal, setRemoval] = useState<{ game: Game; item?: Item } | null>(null);
   const refreshAuth = () =>
     api<typeof auth & {}>("auth/status")
       .then(setAuth)
@@ -270,6 +280,18 @@ export default function Shelf() {
   useEffect(() => {
     void refreshAuth();
   }, []);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || busy) return;
+      if (contentEditor) setContentEditor(null);
+      else if (itemEditor) setItemEditor(null);
+      else if (removal) setRemoval(null);
+      else if (editor) setEditor(null);
+      else if (detail) setDetail(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, contentEditor, itemEditor, removal, editor, detail]);
   const reload = useCallback(
     async (invalidateSteam = false) => {
       if (!auth?.user) return;
@@ -283,7 +305,7 @@ export default function Shelf() {
           pages: number;
           filters: LibraryFilterOptions;
         }>(
-          `games?${new URLSearchParams({ q, platform, store, status, rating, genre, unclassified: String(unclassified), year, favorite: String(favorite), mediaType, acquisitionType, accessStatus, sort, page: String(page) })}`,
+          `games?${new URLSearchParams({ q, platform, store, status, rating, genre, collection: collection?.id ?? "", unclassified: String(unclassified), year, favorite: String(favorite), mediaType, acquisitionType, accessStatus, sort, page: String(page) })}`,
         );
         if (activeRequest !== requestId.current) return;
         setGames(data.items);
@@ -302,6 +324,7 @@ export default function Shelf() {
     [
       auth,
       q,
+      collection,
       platform,
       store,
       status,
@@ -391,19 +414,62 @@ export default function Shelf() {
       setNotice("已保存，手动填写的资料已受到覆盖保护。");
     });
   }
-  async function remove(game: Game) {
+  async function deleteRecord(game: Game, item?: Item, ignore = false) {
+    await run(async () => {
+      const path = item ? "items/" + item.id : "games/" + game.id;
+      await api(path + (ignore ? "?ignoreSteam=true" : ""), "DELETE");
+      setRemoval(null);
+      setDetail(item ? await api<Game>("games/" + game.id) : null);
+      await reload(true);
+      setNotice(
+        ignore
+          ? "已删除，对应的 Steam 游戏已加入忽略清单。"
+          : item
+            ? "拥有记录已删除。"
+            : "游戏已删除。",
+      );
+    });
+  }
+  function remove(game: Game, item?: Item) {
+    const linked = item
+      ? item.steamLinks?.length
+      : game.releases.some((r) => r.contents.some((c) => c.item.steamLinks?.length));
+    if (linked) {
+      setRemoval({ game, item });
+      return;
+    }
     if (
-      !confirm(
-        `删除「${game.title}」及其拥有记录、个人状态、备注、作品关系与字段历史？请先备份重要数据。`,
+      confirm(
+        item
+          ? "删除这份拥有记录？作品与个人档案仍保留。"
+          : `删除「${game.title}」及其拥有记录、个人状态、备注、作品关系与字段历史？请先备份重要数据。`,
       )
     )
-      return;
-    await run(async () => {
-      await api(`games/${game.id}`, "DELETE");
-      setDetail(null);
-      await reload(true);
-      setNotice("游戏已删除。");
-    });
+      void deleteRecord(game, item);
+  }
+  function switchView(next: keyof typeof viewLabels) {
+    setView(next);
+    window.scrollTo?.({ top: 0 });
+  }
+  function browse(filter: BrowseFilter = {}) {
+    setPlatform(filter.platform ?? "");
+    setStatus(filter.status ?? "");
+    setCollection(filter.collection);
+    setQ("");
+    setStore("");
+    setRating("");
+    setGenre("");
+    setUnclassified(false);
+    setYear("");
+    setFavorite(false);
+    setMediaType("");
+    setAcquisitionType("");
+    setAccessStatus("");
+    setSort("added_desc");
+    setPage(1);
+    switchView("library");
+    setNotice("");
+    setError("");
   }
   async function readBackup(file: File) {
     if (file.size > 10 * 1024 * 1024) {
@@ -430,6 +496,9 @@ export default function Shelf() {
   async function logout() {
     await run(async () => {
       await api("auth/logout", "POST", {});
+      setRemoval(null);
+      setCollection(undefined);
+      setPickerCollection("");
       requestId.current++;
       setDetail(null);
       setEditor(null);
@@ -532,7 +601,7 @@ export default function Shelf() {
                   />
                 </div>
                 <small>
-                  服务器已自动生成。填写数据目录 setup-token 文件中的值，只在首次创建管理员时需要。
+                  本地开发填写 .env 中的 SETUP_TOKEN，容器部署填写数据目录的 setup-token。
                 </small>
               </>
             )}
@@ -551,10 +620,36 @@ export default function Shelf() {
               {busy ? "处理中…" : auth.initialized ? "登录游戏库" : "创建管理员"}
             </button>
           </form>
+          <p>
+            <a href="/demo">试用演示收藏 →</a>
+          </p>
           <footer>SELF-HOSTED · SQLITE · MADE FOR YOUR COLLECTION</footer>
         </div>
       </main>
     );
+  const activeFilterSummary = [
+    platform && catalog.platforms.find((p) => p.id === platform)?.name,
+    status && (labels[status] ?? status),
+    favorite && "已收藏",
+    rating && (rating === "unrated" ? "未评分" : `${rating} 星`),
+    unclassified ? "未分类" : genre || null,
+    year && (year === "unknown" ? "年份未知" : year),
+  ].filter((v): v is string => Boolean(v));
+  const hasAnyFilter = Boolean(
+    collection ||
+    q ||
+    platform ||
+    store ||
+    status ||
+    rating ||
+    genre ||
+    unclassified ||
+    year ||
+    favorite ||
+    mediaType ||
+    acquisitionType ||
+    accessStatus,
+  );
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -564,20 +659,44 @@ export default function Shelf() {
         <p className="sidebar-caption">个人游戏收藏管理</p>
         <div className="nav-heading">你的空间</div>
         <nav>
-          <button className={view === "library" ? "active" : ""} onClick={() => setView("library")}>
+          <button
+            className={view === "library" ? "active" : ""}
+            onClick={() => switchView("library")}
+          >
             <span>▦</span>游戏库
           </button>
           <button
+            className={view === "overview" ? "active" : ""}
+            onClick={() => switchView("overview")}
+          >
+            <span aria-hidden="true">▤</span>收藏总览
+          </button>
+          <button
+            className={view === "picker" ? "active" : ""}
+            onClick={() => {
+              setPickerCollection("");
+              switchView("picker");
+            }}
+          >
+            <span aria-hidden="true">✦</span>下一款玩什么
+          </button>
+          <button
             className={view === "platforms" ? "active" : ""}
-            onClick={() => setView("platforms")}
+            onClick={() => switchView("platforms")}
           >
             <span>◇</span>平台管理
           </button>
-          <button className={view === "backup" ? "active" : ""} onClick={() => setView("backup")}>
+          <button
+            className={view === "backup" ? "active" : ""}
+            onClick={() => switchView("backup")}
+          >
             <span>↗</span>备份与恢复
           </button>
           {catalog.steamPreview && (
-            <button className={view === "steam" ? "active" : ""} onClick={() => setView("steam")}>
+            <button
+              className={view === "steam" ? "active" : ""}
+              onClick={() => switchView("steam")}
+            >
               <span aria-hidden="true">◎</span>Steam 预览
             </button>
           )}
@@ -587,7 +706,7 @@ export default function Shelf() {
           <p>
             核心库独立运行
             <br />
-            账号同步将在后续版本加入
+            Steam 支持确认导入与时长更新
           </p>
         </div>
         <div className="user-box">
@@ -611,7 +730,7 @@ export default function Shelf() {
           <span>
             个人空间 <b>/</b> {viewLabels[view]}
           </span>
-          <span className="version">LOCAL-FIRST / v{packageInfo.version}</span>
+          <span className="version">v{packageInfo.version} · 12 月发表预览</span>
         </header>
         {error && (
           <div className="banner error" role="alert">
@@ -643,8 +762,19 @@ export default function Shelf() {
             </section>
             <div className="library-intro">
               <div>
-                <strong>我的游戏库</strong>
+                <strong>{collection?.name ?? "我的游戏库"}</strong>
                 <span className="count">{total}</span>
+                {!collection &&
+                  activeFilterSummary.map((tag) => (
+                    <span className="pill" key={tag}>
+                      {tag}
+                    </span>
+                  ))}
+                {(collection || hasAnyFilter) && (
+                  <button onClick={() => browse()}>
+                    {collection ? "返回全部作品" : "显示全部作品"}
+                  </button>
+                )}
               </div>
               <span>{librarySortLabels[sort]} · 作品视图</span>
             </div>
@@ -761,26 +891,7 @@ export default function Shelf() {
                   </option>
                 ))}
               </select>
-              <button
-                onClick={() => {
-                  setQ("");
-                  setPlatform("");
-                  setStore("");
-                  setStatus("");
-                  setRating("");
-                  setGenre("");
-                  setUnclassified(false);
-                  setYear("");
-                  setFavorite(false);
-                  setMediaType("");
-                  setAcquisitionType("");
-                  setAccessStatus("");
-                  setSort("added_desc");
-                  setPage(1);
-                }}
-              >
-                重置筛选
-              </button>
+              <button onClick={() => browse()}>重置筛选</button>
             </section>
             <section className="filters" role="group" aria-label="筛选个人评分">
               <span>个人评分</span>
@@ -882,7 +993,8 @@ export default function Shelf() {
               <section className="empty">
                 <div className="empty-mark">▦</div>
                 <h2>
-                  {q ||
+                  {collection ||
+                  q ||
                   platform ||
                   store ||
                   status ||
@@ -897,10 +1009,18 @@ export default function Shelf() {
                     ? "没有符合条件的游戏"
                     : "从你的第一款游戏开始"}
                 </h2>
-                <p>手动登记你拥有的版本，不依赖任何游戏平台接口。</p>
-                <button className="primary" onClick={() => setEditor("new")}>
-                  ＋ 登记游戏
-                </button>
+                <p>
+                  {collection
+                    ? "回到全部作品，在游戏详情的「所属合集」中添加成员。"
+                    : "手动登记你拥有的版本，不依赖任何游戏平台接口。"}
+                </p>
+                {collection ? (
+                  <button onClick={() => browse()}>浏览游戏库</button>
+                ) : (
+                  <button className="primary" onClick={() => setEditor("new")}>
+                    ＋ 登记游戏
+                  </button>
+                )}
               </section>
             ) : (
               <section className="game-grid">
@@ -963,6 +1083,24 @@ export default function Shelf() {
             </div>
           </>
         )}
+        {view === "overview" && (
+          <Overview
+            revision={libraryRevision}
+            browse={browse}
+            onPick={(id) => {
+              setPickerCollection(id);
+              switchView("picker");
+            }}
+          />
+        )}
+        {view === "picker" && (
+          <PlayPicker
+            revision={libraryRevision}
+            initialCollection={pickerCollection}
+            onStarted={() => reload(true)}
+            onOpen={(id) => void run(async () => setDetail(await api<Game>("games/" + id)))}
+          />
+        )}
         {view === "platforms" && (
           <PlatformManager
             platforms={catalog.platforms}
@@ -994,9 +1132,9 @@ export default function Shelf() {
                 <span className="panel-icon">↗</span>
                 <h2>导出完整数据</h2>
                 <p>
-                  导出格式为 v4，包含 Steam
-                  稳定关联、字段来源、候选值、锁定状态和变更历史，以及作品关系、拥有记录与个人资料。仍可导入
-                  v1/v2/v3。恢复后需重新验证 Steam 账号。封面仅保存远程链接。
+                  导出格式为 v5，包含自定义合集、Steam
+                  关联与忽略规则、字段历史、作品关系、拥有记录及个人资料。支持恢复 v1 至 v5
+                  备份。恢复后需重新验证 Steam 账号。封面仅保存远程链接。
                 </p>
                 <button
                   className="primary"
@@ -1041,11 +1179,12 @@ export default function Shelf() {
                     <strong>
                       {preview.games} 款作品 · {preview.items} 个拥有记录 · {preview.relations}{" "}
                       条作品关系 · {preview.relationHistory} 条判定历史 · {preview.fieldHistory}{" "}
-                      条字段历史 · {preview.steamLinks} 条 Steam 关联
+                      条字段历史 · {preview.steamLinks} 条 Steam 关联 · {preview.steamIgnores}{" "}
+                      条忽略规则 · {preview.collections} 个合集
                     </strong>
                     {preview.migratedFrom && (
                       <p>
-                        v{preview.migratedFrom} 备份将迁移为 v4；保留原有资料，不生成来源候选。
+                        v{preview.migratedFrom} 备份将迁移为 v5，保留原有资料。
                         {preview.migratedFrom === 1 && "作品关系初始为空。"}
                       </p>
                     )}
@@ -1098,6 +1237,47 @@ export default function Shelf() {
           YOUR GAMES. YOUR SERVER. YOUR STORY.<span>GameShelf / 个人收藏工程</span>
         </footer>
       </main>
+      {removal && (
+        <div className="modal-backdrop item-overlay">
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="删除 Steam 关联记录"
+          >
+            <h2>
+              删除{removal.item ? "拥有记录" : "作品"}「
+              {removal.game.localizedTitle || removal.game.title}」？
+            </h2>
+            <p>
+              {removal.item
+                ? "作品和个人档案将保留。"
+                : "该作品的拥有记录、个人资料和合集成员关系将一并删除。"}
+              选择「删除并忽略」后，对应账号的 AppID 会进入忽略清单，可在 Steam 预览中解除。
+            </p>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="modal-actions">
+              <button disabled={busy} onClick={() => setRemoval(null)}>
+                取消
+              </button>
+              <button disabled={busy} onClick={() => void deleteRecord(removal.game, removal.item)}>
+                仅删除
+              </button>
+              <button
+                className="danger"
+                disabled={busy}
+                onClick={() => void deleteRecord(removal.game, removal.item, true)}
+              >
+                删除并忽略
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {contentEditor && (
         <div className="modal-backdrop item-overlay">
           <section className="modal" role="dialog" aria-modal="true" aria-label="修改发行版本">
@@ -1285,7 +1465,7 @@ export default function Shelf() {
           onSave={(form, selections, manual) => void save(form, selections, manual)}
         />
       )}
-      {detail && !editor && (
+      {detail && !editor && !removal && (
         <div className="modal-backdrop" onClick={() => !busy && setDetail(null)}>
           <section
             className="modal detail-modal"
@@ -1352,17 +1532,7 @@ export default function Shelf() {
                   <button disabled={busy} onClick={() => setItemEditor(c.item)}>
                     修改条目
                   </button>
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (confirm("删除这份拥有记录？作品与个人档案仍保留。"))
-                        void run(async () => {
-                          await api(`items/${c.item.id}`, "DELETE");
-                          setDetail(await api<Game>(`games/${detail.id}`));
-                          await reload(true);
-                        });
-                    }}
-                  >
+                  <button disabled={busy} onClick={() => remove(detail, c.item)}>
                     删除条目
                   </button>
                 </div>
@@ -1392,6 +1562,11 @@ export default function Shelf() {
                 资料来源记录包含 <SourceLink provider="rawg" />。
               </p>
             )}
+            <GameCollections
+              key={"collections-" + detail.id}
+              gameId={detail.id}
+              changed={() => reload(true)}
+            />
             <FieldHistory
               key={"fields-" + detail.id}
               id={detail.id}

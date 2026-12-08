@@ -361,7 +361,7 @@ try {
     for (const game of filler) await call(`games/${game.id}`, "DELETE");
     assert.ok(!(await call("games")).filters.genres.includes("分页 QA"));
     const backup = await call("backup");
-    assert.equal(backup.schema_version, 4);
+    assert.equal(backup.schema_version, 5);
     assert.ok(!/passwordHash|tokenHash|setupToken/.test(JSON.stringify(backup)));
     writeFileSync(resolve(dir, "demo-backup.json"), JSON.stringify(backup, null, 2));
     for (const game of backup.games) await call(`games/${game.id}`, "DELETE");
@@ -417,7 +417,7 @@ try {
     cookie = "";
     await call("games?genre=RPG&year=2005", "GET", undefined, 401);
     console.log(
-      `MODIFIED PASS HTTP=${checks}; UI=desktop,mobile,pagination-reset,combined,empty,edit-refresh; backup=v4-roundtrip; isolation=pass; external-requests=0; personal-db=untouched`,
+      `MODIFIED PASS HTTP=${checks}; UI=desktop,mobile,pagination-reset,combined,empty,edit-refresh; backup=v5-roundtrip; isolation=pass; external-requests=0; personal-db=untouched`,
     );
   }
   console.log(`QA_ARTIFACTS=${dir}`);

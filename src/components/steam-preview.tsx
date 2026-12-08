@@ -129,7 +129,8 @@ export function SteamLibraryPreview({
         )}
         {result?.state === "no_visible_games" && (
           <p role="status">
-            Steam 没有返回可见游戏。游戏库可能为空，也可能是「游戏详情」的可见性受限。
+            Steam 没有返回可见游戏。游戏库可能为空，也可能是隐私设置受限：请在 Steam「个人资料 →
+            编辑个人资料 → 隐私设置」中将「我的个人资料」和「游戏详情」设为「公开」后再试。
           </p>
         )}
         {list && (

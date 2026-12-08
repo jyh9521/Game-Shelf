@@ -8,6 +8,8 @@ import { PrismaClient } from "@prisma/client";
 import { chromium, expect } from "@playwright/test";
 import { key } from "./steam-preview-fixture.cjs";
 import { checkSteamImport, connect, assertion, stable } from "./steam-import-checks.mjs";
+import { checkPresentation } from "./presentation-checks.mjs";
+import { checkPresentationUpgrade } from "./presentation-upgrade.mjs";
 const root = resolve(process.env.IMPORT_QA_DIR ?? "engineering/steam-import-" + Date.now());
 mkdirSync(root, { recursive: true });
 const file = (n) => resolve(root, n),
@@ -101,7 +103,10 @@ try {
     { username: "qa", password, passwordConfirm: password, setupToken: token },
     201,
   );
-  if (process.argv.includes("--baseline")) {
+  if (process.argv.includes("--presentation")) {
+    await checkPresentationUpgrade(file);
+    await checkPresentation({ api, db, base, cookie, file });
+  } else if (process.argv.includes("--baseline")) {
     await api("steam/account", "GET", undefined, 404);
     console.log("BASELINE steam-account=404 import=absent");
   } else {
@@ -140,7 +145,7 @@ try {
       { query: bad.query.replace("qa-valid", "invalid") },
       400,
     );
-    const result = await checkSteamImport(api);
+    const result = await checkSteamImport(api, 5);
     const expired = await api("steam/import/preview", "POST", {});
     await db.steamImportPreview.updateMany({ data: { expiresAt: new Date(0) } });
     await api(
@@ -309,7 +314,7 @@ try {
       1,
     );
     console.log(
-      "IMPORT PASS identity=session-bound replay=blocked import=atomic duplicate=stable concurrent=one personal=preserved backup=v4-roundtrip reverify=required desktop=1365 mobile=390",
+      "IMPORT PASS identity=session-bound replay=blocked import=atomic duplicate=stable concurrent=one personal=preserved backup=v5-roundtrip reverify=required desktop=1365 mobile=390",
     );
   }
   console.log("HTTP_CHECKS=" + checks + " QA_ARTIFACTS=" + root);

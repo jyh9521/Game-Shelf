@@ -573,7 +573,7 @@ try {
     );
     assert.equal(manual.title, "QA API 失败后仍可手填");
     const v3 = await get("backup");
-    assert.equal(v3.schema_version, 4);
+    assert.equal(v3.schema_version, 5);
     assert.ok(v3.fieldHistory.some((e) => e.action === "UNLOCK" && e.field === "description"));
     assert.ok(
       v3.fieldHistory.some((e) => e.field === "coverUrl" && e.source?.provider === "steamgriddb"),
@@ -583,7 +583,7 @@ try {
       /另一账户私有标题|其他用户私有作品|passwordHash|tokenHash|userId/,
     );
     for (const p of Object.values(previews)) assert.ok(!JSON.stringify(v3).includes(p.token));
-    writeFileSync(file("demo-backup-v4.json"), JSON.stringify(v3, null, 2));
+    writeFileSync(file("demo-backup-v5.json"), JSON.stringify(v3, null, 2));
 
     const restoreEnv = makeEnv("restore", false);
     migrate(restoreEnv, schema, "restore-migrate.log");
@@ -667,7 +667,7 @@ try {
     console.log(
       "MODIFIED PASS HTTP=" +
         checks +
-        "; providers=5-fixtures; cover=portrait; locks=preserved,cleared,unlocked; isolation=pass; backup=v1,v2,v3/v4; UI=desktop,390px; credential-leaks=0",
+        "; providers=5-fixtures; cover=portrait; locks=preserved,cleared,unlocked; isolation=pass; backup=v1,v2,v3/v5; UI=desktop,390px; credential-leaks=0",
     );
   }
   console.log("QA_ARTIFACTS=" + dir);

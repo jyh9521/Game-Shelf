@@ -4,7 +4,9 @@
 
 ## 当前状态
 
-当前版本与部署模板为 **0.1.12**。从 0.1.11 升级、镜像信息与回退方式见 [0.1.12 发布说明](docs/releases/0.1.12.md)。
+当前版本与部署模板为 **0.1.13**，包含 12 月发表预览的全部功能。从 0.1.12 升级、镜像信息与回退方式见 [0.1.13 发布说明](docs/releases/0.1.13.md)。
+
+发表预览新增收藏总览、自定义合集与「下一款玩什么」。Steam 已验证账号支持导入历史、失败批次重新预览、删除忽略及来源时长确认更新。12 月 15 日的操作顺序和下旬 RC1 目标见[发表演示](docs/DEMO.md)与[开发进度](docs/PROGRESS.md)。
 
 已实现管理员初始化与登录、作品增删改、多平台拥有记录、单份发行版本编辑、载体 / 获取方式 / 访问状态筛选、排序分页、状态评分与备注、标题别名搜索，以及 JSON 备份预览与空库恢复。
 
@@ -20,7 +22,7 @@
 
 生产构建、HTTP 接口、桌面 / 手机浏览器和 Docker Desktop Linux/amd64 容器已有验证记录；容器重建后的持久化与 UID/GID 99:100 写库已验证。**真实 Unraid 设备仍待验收。**
 
-封面上传、其他平台账号连接、后台同步、标签合集、CSV 与定时备份尚未实现。需求范围见[修订版需求书](GameShelf_开发要求书_修订版.md)。
+封面上传、其他平台账号连接、后台同步、自定义标签、CSV 与定时备份仍在后续范围。需求范围见[修订版需求书](GameShelf_开发要求书_修订版.md)。
 
 0.1.10 新增两项可选功能：[Steam 游戏库只读预览](docs/STEAM_PREVIEW.md)（不绑定或导入），以及 [Gemini 游戏简介翻译](docs/GEMINI_TRANSLATION.md)（先预览，采用并保存后才修改简介）。分别通过 `STEAM_WEB_API_KEY` 和 `GEMINI_API_KEY` 启用。
 
@@ -30,7 +32,7 @@
 
 ## 下载 / 部署
 
-公开镜像：[jyh9521/gameshelf](https://hub.docker.com/r/jyh9521/gameshelf)，固定版本 `jyh9521/gameshelf:0.1.12`，平台 **linux/amd64**。没有 GitHub Release 安装包。
+公开镜像：[jyh9521/gameshelf](https://hub.docker.com/r/jyh9521/gameshelf)，固定版本 `jyh9521/gameshelf:0.1.13`，平台 **linux/amd64**。没有 GitHub Release 安装包。
 
 ### Docker Compose
 
@@ -57,7 +59,7 @@ SQLite 应放在服务器本地文件系统，不直接使用 SMB / NFS / WebDAV
 
 ### Unraid
 
-使用 [unraid/gameshelf.xml](unraid/gameshelf.xml) 模板，镜像地址为 `jyh9521/gameshelf:0.1.12`。从旧容器升级时保留原挂载、端口、运行 UID/GID、代理设置和已配置的 API 变量。
+使用 [unraid/gameshelf.xml](unraid/gameshelf.xml) 模板，镜像地址为 `jyh9521/gameshelf:0.1.13`。从旧容器升级时保留原挂载、端口、运行 UID/GID、代理设置和已配置的 API 变量。
 
 默认映射 `/mnt/user/appdata/gameshelf` → `/data`，UID/GID 为 `99:100`；按实际存储池与端口调整。首次初始化凭据位于 `/mnt/user/appdata/gameshelf/setup-token`。模板未声称已收录 Unraid 应用商店，实机验收仍待完成。
 
@@ -65,7 +67,7 @@ SQLite 应放在服务器本地文件系统，不直接使用 SMB / NFS / WebDAV
 
 ## 备份与恢复
 
-“备份与恢复”页面可导出 JSON，包含作品关系、判定历史、时长、手动锁定和字段来源历史，不包含 API 密钥、密码、会话或初始化凭据；封面仅备份 URL。当前源码导出 v4，携带 Steam 稳定关联但不携带账号验证状态；恢复后需要重新验证 Steam 账号。旧 v1/v2/v3 均可导入，v1/v2 不生成字段候选，预览会显示迁移提示。已发布的 0.1.6 导出 v2；回退使用升级前数据库与配置快照。
+“备份与恢复”页面可导出 JSON。当前源码导出 v5，包含自定义合集、成员、Steam 忽略规则和稳定关联，以及原有的作品、个人资料、拥有记录和字段历史。v1 至 v4 均支持空库恢复。封面保存 URL。Steam 认证、会话、服务密钥与实例操作日志不进入备份，恢复后需要重新验证 Steam 账号。0.1.12 及更早镜像导出 v4 或更低版本，回退需使用升级前匹配的数据库与配置快照。
 
 恢复只允许空库：先预览，再确认导入；格式、版本、引用与重复身份校验通过后事务写入，失败不写入。当前上传上限为 10 MiB，没有自动合并或覆盖已有库的模式。
 
@@ -85,6 +87,8 @@ npm run dev
 
 访问 `http://127.0.0.1:3000`，初始化凭据位于本机 `.env` 的 `SETUP_TOKEN`；不提交 `.env`。生产模式使用 `npm run build` 和 `npm start`。
 
+发表排练可运行 **`npm run demo`**，或在 Windows 双击 [启动发表演示.cmd](启动发表演示.cmd)。命令自动迁移独立的演示数据库，并准备四款带本地封面的作品。打开[完整演示库](http://127.0.0.1:3001)，登录资料在 `.data/demo-3001/login.json`。也可直接打开[免登录挑选器](http://127.0.0.1:3001/demo)。使用源码生产构建排练前先运行 `npm run build`。
+
 ```sh
 npm run typecheck
 npm run lint
@@ -100,10 +104,11 @@ npm run test:cover-pagination
 npm run test:steam-preview
 npm run test:steam-matching
 npm run test:steam-import
+npm run test:presentation
 npm run test:release
 ```
 
-测试目录结构见 [tests/README.md](tests/README.md)。推送和 PR 会通过 GitHub Actions 运行类型检查、lint、格式检查、单元测试和生产构建。
+测试目录结构见 [tests/README.md](tests/README.md)。推送到 main 时 GitHub Actions 会运行类型检查、lint、格式检查、单元测试和生产构建。
 
 `npm run test:weekly` 自建独立数据库、随机端口和测试凭据，验证本周筛选、桌面 / 手机、分页、编辑刷新、双账号隔离以及 JSON 往返恢复；结束后关闭测试服务器。Windows 默认使用已安装的 Edge，输出目录由 `QA_ARTIFACTS` 给出，含截图和虚构演示备份。
 
@@ -111,7 +116,7 @@ npm run test:release
 
 `npm run test:metadata` 用合成供应商响应验证五个服务、游戏资料和封面确认、字段历史与解除锁定、备份 v1/v2/v3、两账号隔离及桌面 / 手机。不会调用真实供应商或使用个人凭据。
 
-`npm run test:cover-platforms` 在隔离库上检查 SteamGridDB 官方 CDN 形状、桌面 / 手机选图、平台编辑删除和备份往返。`npm run test:release` 使用独立 Docker QA 卷验证 0.1.11 → 0.1.12、五个既有资料服务、Steam 候选对照和编辑失效、Gemini 译文预览与保存、容器重建和升级前快照回退。
+`npm run test:cover-platforms` 在隔离库上检查 SteamGridDB 官方 CDN 形状、桌面 / 手机选图、平台编辑删除和备份往返。`npm run test:release` 是 0.1.13 的 Docker 验收：用已发布的 0.1.12 镜像建库，升级到候选镜像后检查数据、会话、v5 备份和发表预览接口，再用升级前快照回退到 0.1.12。旧版本的发布脚本保留在 `tests/release/`。发表预览的本地验收使用 `npm run test:presentation`。
 
 `npm run test:cover-pagination` 在隔离库和模拟 SteamGridDB 上验证翻页、空页后继续、选择后收起及末页封面保存（需要先构建应用）。
 
@@ -119,7 +124,9 @@ npm run test:release
 
 `npm run test:steam-matching` 在 Steam 预览测试上增加标题别名、同名多候选、跨页、权限隔离、旧档案、桌面 / 手机搜索筛选和详情跳转，验证对照不写库。
 
-`npm run test:steam-import` 验证身份 / 会话 / 重放、确认导入、重复与并发、个人字段保护、跨页选择、桌面 / 手机以及 v4 空库恢复；使用独立数据库与合成 Steam 响应。
+`npm run test:steam-import` 验证身份 / 会话 / 重放、确认导入、重复与并发、个人字段保护、跨页选择、桌面 / 手机以及当前格式的空库恢复，使用独立数据库与合成 Steam 响应。
+
+`npm run test:presentation` 在生产构建上验证 0.1.12 数据迁移、总览统计、合集权限与筛选、真实库和免登录模式挑选、失败重试、时长下降确认、忽略与 v5 备份往返。桌面与手机截图保存在输出的 `QA_ARTIFACTS` 目录。
 
 `tests/api-integration.mjs` 与 `tests/ui-smoke.mjs` 需要独立空测试库和端口 3100，包含创建、删除与恢复测试数据的操作，不用于个人实例。UI 测试使用已安装 Chrome；截图和测试备份写入忽略提交的 `engineering/`。万条数据基准只代表测试主机与样本，不等同于 Unraid 性能。
 

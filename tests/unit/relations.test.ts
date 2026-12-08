@@ -97,7 +97,7 @@ test("关系拒绝自身、重复方向、反向及间接循环", () => {
 });
 test("v1 无损迁移到 v3，不推测同名作品关系或来源", () => {
   const migrated = backupSchema.parse(legacy);
-  assert.equal(migrated.schema_version, 4);
+  assert.equal(migrated.schema_version, 5);
   assert.deepEqual(migrated.relations, []);
   assert.deepEqual(migrated.relationHistory, []);
   assert.deepEqual(migrated.fieldHistory, []);
