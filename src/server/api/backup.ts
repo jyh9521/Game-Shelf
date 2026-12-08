@@ -1,0 +1,29 @@
+import { db } from "@/lib/db";
+import { backupSchema, validateReferences, exportBackup, restoreBackup } from "@/lib/backup";
+import { body, result, type UserContext } from "./http";
+
+export async function handleBackup({ req, key, method, user }: UserContext) {
+  if (key === "backup" && method === "GET")
+    return result(await exportBackup(user.id), 200, {
+      "Content-Disposition": `attachment; filename="gameshelf-${new Date().toISOString().slice(0, 10)}.json"`,
+    });
+  if (key === "backup/preview" && method === "POST") {
+    const raw = await body(req);
+    const b = backupSchema.parse(raw);
+    validateReferences(b);
+    return result({
+      games: b.games.length,
+      items: b.items.length,
+      relations: b.relations.length,
+      relationHistory: b.relationHistory.length,
+      steamLinks: b.steamLinks.length,
+      fieldHistory: b.fieldHistory.length,
+      schemaVersion: b.schema_version,
+      migratedFrom: raw.schema_version === 4 ? null : raw.schema_version,
+      empty: (await db.game.count()) === 0,
+    });
+  }
+  if (key === "backup/restore" && method === "POST")
+    return result(await restoreBackup(backupSchema.parse(await body(req)), user.id));
+  return null;
+}
