@@ -1,0 +1,9 @@
+node_modules/
+.next/
+engineering/
+.data/
+package-lock.json
+docs/
+*.md
+prisma/migrations/
+compose.yaml
