@@ -159,7 +159,7 @@ try {
   assert.equal(list.total, 1);
   const detail = await call(`games/${created.id}`);
   assert.equal(detail.title, game.title);
-  assert.equal(detail.memo, game.memo);
+  assert.equal(detail.profiles[0].memo, game.memo);
   const after = await call("backup");
   assert.equal(after.schema_version, 5);
   assert.equal(after.games.length, before.games.length);
