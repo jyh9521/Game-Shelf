@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { previewSteamLibrary, readSteamPreview } from "../src/lib/steam-preview";
+import { previewSteamLibrary, readSteamPreview } from "../../src/lib/steam-preview";
 
 const input = { steamId: "76561198000000001" };
 const failFetch: typeof fetch = async () => {

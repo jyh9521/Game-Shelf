@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { backupSchema, validateReferences } from "../src/lib/backup";
+import { backupSchema, validateReferences } from "../../src/lib/backup";
 const legacy = {
   format: "gameshelf",
   schema_version: 3,

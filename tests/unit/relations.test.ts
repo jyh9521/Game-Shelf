@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { backupSchema, validateReferences } from "../src/lib/backup";
+import { backupSchema, validateReferences } from "../../src/lib/backup";
 import {
   relationInput,
   validateRelationGraph,
   validateRelationHistory,
   relationRecord,
   relationEventRecord,
-} from "../src/lib/relation-domain";
+} from "../../src/lib/relation-domain";
 
 const now = "2026-11-02T03:00:00.000Z";
 const edge = (sourceGameId: string, targetGameId: string) => ({ sourceGameId, targetGameId });

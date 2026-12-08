@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_GEMINI_MODEL, translateDescription } from "../src/lib/gemini-translation";
-import { MAX_GAME_DESCRIPTION } from "../src/lib/domain";
+import { DEFAULT_GEMINI_MODEL, translateDescription } from "../../src/lib/gemini-translation";
+import { MAX_GAME_DESCRIPTION } from "../../src/lib/domain";
 
 const input = { text: "Explore the Lantern Sea.\n\nReturn to the harbour.", target: "zh-CN" };
 const key = "qa-gemini-key";

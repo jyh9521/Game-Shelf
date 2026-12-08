@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { backupSchema, validateReferences } from "../src/lib/backup";
-import { gameInput } from "../src/lib/domain";
+import { backupSchema, validateReferences } from "../../src/lib/backup";
+import { gameInput } from "../../src/lib/domain";
 import {
   encodeLocks,
   fieldEventRecord,
@@ -10,7 +10,7 @@ import {
   planMetadataSave,
   type FieldEvent,
   type Source,
-} from "../src/lib/metadata-domain";
+} from "../../src/lib/metadata-domain";
 
 const now = "2026-11-09T00:00:00.000Z";
 const value = metadataOf(gameInput.parse({ title: "自定义标题", description: "" }));

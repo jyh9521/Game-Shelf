@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
-import { env as fixtureEnv, title as lookupTitle, coverUrl } from "./metadata-fixtures.cjs";
+import { env as fixtureEnv, title as lookupTitle, coverUrl } from "../metadata-fixtures.cjs";
 
 const old =
   "jyh9521/gameshelf@sha256:9148dbe5e4b81e996ee10b69f7c23ae7b21c723b9114accf5e678859a3af87e1";
@@ -203,7 +203,7 @@ async function start(phase, v, tag, settings = null, fixture = false) {
   ];
   if (settings) args.push("--env-file", settings);
   if (fixture) {
-    const source = fileURLToPath(new URL("./metadata-fixtures.cjs", import.meta.url));
+    const source = fileURLToPath(new URL("../metadata-fixtures.cjs", import.meta.url));
     args.push(
       "--mount",
       "type=bind,source=" + source + ",target=/qa/providers.cjs,readonly",

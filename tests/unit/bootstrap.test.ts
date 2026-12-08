@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getSetupToken, withBootstrapLock } from "../src/lib/bootstrap";
+import { getSetupToken, withBootstrapLock } from "../../src/lib/bootstrap";
 test("初始化验证码读取持久化文件，串行锁在异常后释放", async () => {
   const dir = await mkdtemp(join(tmpdir(), "gameshelf-bootstrap-"));
   const oldFile = process.env.SETUP_TOKEN_FILE,

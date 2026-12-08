@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLibraryQuery, buildLibraryFilterOptions } from "../src/lib/library-query";
+import { buildLibraryQuery, buildLibraryFilterOptions } from "../../src/lib/library-query";
 
 test("类型是完整的现有值，未分类与名为 unknown 的类型互不冲突", () => {
   for (const genre of ["RPG", "动作 / 冒险", "unknown", "  RPG  ", "未分类"]) {

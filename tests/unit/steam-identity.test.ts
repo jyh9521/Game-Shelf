@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { steamLoginUrl, verifySteamIdentity } from "../src/lib/steam-identity";
-import { steamImportInput, sourceSeconds } from "../src/lib/steam-import-domain";
+import { steamLoginUrl, verifySteamIdentity } from "../../src/lib/steam-identity";
+import { steamImportInput, sourceSeconds } from "../../src/lib/steam-import-domain";
 
 const returnTo = "https://shelf.example/steam/callback?state=abc";
 const now = Date.parse("2026-11-24T01:00:00Z");

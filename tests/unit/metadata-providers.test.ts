@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MetadataService } from "../src/lib/metadata-service";
-import { MetadataError } from "../src/lib/metadata-http";
-import { searchInput, previewInput } from "../src/lib/metadata-domain";
+import { MetadataService } from "../../src/lib/metadata-service";
+import { MetadataError } from "../../src/lib/metadata-http";
+import { searchInput, previewInput } from "../../src/lib/metadata-domain";
 import {
   fixture,
   env,
@@ -11,7 +11,7 @@ import {
   thumbUrl,
   zelda,
   coverGallery,
-} from "./metadata-fixtures.cjs";
+} from "../metadata-fixtures.cjs";
 
 test("资料源由服务端变量单独启用；半套 IGDB / ScreenScraper 凭据不会发起请求", async () => {
   const service = new MetadataService(

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLibraryQuery, librarySorts } from "../src/lib/library-query";
-import { releaseInput } from "../src/lib/domain";
+import { buildLibraryQuery, librarySorts } from "../../src/lib/library-query";
+import { releaseInput } from "../../src/lib/domain";
 test("拥有条件绑定同一个条目，筛选保留用户隔离", () => {
   const q = buildLibraryQuery(
     new URLSearchParams(

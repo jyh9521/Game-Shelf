@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLibraryQuery } from "../src/lib/library-query";
+import { buildLibraryQuery } from "../../src/lib/library-query";
 
 test("评分筛选区分全部、未评分和每个合法星级", () => {
   for (const query of ["", "rating="]) {

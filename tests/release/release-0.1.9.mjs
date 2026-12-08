@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
-import { env, coverGallery } from "./metadata-fixtures.cjs";
+import { env, coverGallery } from "../metadata-fixtures.cjs";
 
 const old =
   "jyh9521/gameshelf@sha256:f01b97270fba2d239b18f5fb2418db09c88942aeef35d3d5c28cafcf25e83022";
@@ -54,7 +54,7 @@ const owned = {
   region: "JP",
   manualTotalOverride: 7200,
 };
-const fixtureFile = fileURLToPath(new URL("./metadata-fixtures.cjs", import.meta.url));
+const fixtureFile = fileURLToPath(new URL("../metadata-fixtures.cjs", import.meta.url));
 const settings = file("provider.qa.env");
 writeFileSync(settings, "STEAMGRIDDB_API_KEY=" + key + "\n");
 let checks = 0,

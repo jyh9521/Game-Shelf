@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalize, gameInput, date, effectiveSeconds } from "../src/lib/domain";
-import { hashPassword, verifyPassword } from "../src/lib/auth";
-import { backupSchema, validateReferences } from "../src/lib/backup";
+import { normalize, gameInput, date, effectiveSeconds } from "../../src/lib/domain";
+import { hashPassword, verifyPassword } from "../../src/lib/auth";
+import { backupSchema, validateReferences } from "../../src/lib/backup";
 test("中文、日文、全角英文检索规范化", () => {
   assert.equal(normalize("  ＳＴＥＡＭ  Game  "), "steam game");
   assert.equal(normalize("西风狂诗曲"), "西风狂诗曲");

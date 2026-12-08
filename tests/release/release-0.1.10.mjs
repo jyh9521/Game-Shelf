@@ -6,9 +6,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
-import { env, title as metadataTitle, coverGallery } from "./metadata-fixtures.cjs";
-import { key as steamKey, prefix } from "./steam-preview-fixture.cjs";
-import { geminiKey, description, translations, title } from "./release-0.1.10-fixtures.cjs";
+import { env, title as metadataTitle, coverGallery } from "../metadata-fixtures.cjs";
+import { key as steamKey, prefix } from "../steam-preview-fixture.cjs";
+import { geminiKey, description, translations, title } from "../release-0.1.10-fixtures.cjs";
 
 const version = "0.1.10";
 const old =

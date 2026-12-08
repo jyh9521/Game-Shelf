@@ -6,8 +6,8 @@ import {
   filterSteamComparisons,
   normalizeSteamTitle,
   type LocalSteamCandidate,
-} from "../src/lib/steam-library-match";
-import { readSteamPreview } from "../src/lib/steam-preview";
+} from "../../src/lib/steam-library-match";
+import { readSteamPreview } from "../../src/lib/steam-preview";
 
 const local = (
   gameId: string,
