@@ -1,0 +1,33 @@
+name: Release image
+
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Read version
+        id: version
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Build candidate image
+        run: docker build -t jyh9521/gameshelf:${{ steps.version.outputs.value }} .
+      - name: Docker release acceptance
+        run: npm run test:release
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Push version tag, then latest
+        run: |
+          v=${{ steps.version.outputs.value }}
+          docker push jyh9521/gameshelf:$v
+          docker tag jyh9521/gameshelf:$v jyh9521/gameshelf:latest
+          docker push jyh9521/gameshelf:latest
+          docker buildx imagetools inspect jyh9521/gameshelf:$v
