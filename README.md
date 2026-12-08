@@ -87,6 +87,8 @@ npm run dev
 
 ```sh
 npm run typecheck
+npm run lint
+npm run format:check
 npm test
 npm run build
 docker compose config --quiet
@@ -100,6 +102,8 @@ npm run test:steam-matching
 npm run test:steam-import
 npm run test:release
 ```
+
+测试目录结构见 [tests/README.md](tests/README.md)。推送和 PR 会通过 GitHub Actions 运行类型检查、lint、格式检查、单元测试和生产构建。
 
 `npm run test:weekly` 自建独立数据库、随机端口和测试凭据，验证本周筛选、桌面 / 手机、分页、编辑刷新、双账号隔离以及 JSON 往返恢复；结束后关闭测试服务器。Windows 默认使用已安装的 Edge，输出目录由 `QA_ARTIFACTS` 给出，含截图和虚构演示备份。
 
