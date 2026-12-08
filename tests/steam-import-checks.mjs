@@ -16,7 +16,7 @@ export async function connect(api, id) {
   assert.equal(account.steamId,id??"76561198000000001");
   return input;
 }
-export async function checkSteamImport(api) {
+export async function checkSteamImport(api, backupVersion = 4) {
   await api("steam/account","DELETE");
   const before=stable(await api("backup"));
   await api("steam/import/preview","POST",{},409);
@@ -37,7 +37,7 @@ export async function checkSteamImport(api) {
   const imported=await api("steam/import","POST",input);
   assert.equal(imported.created,3);assert.equal(imported.duplicate,0);
   const after=stable(await api("backup"));
-  assert.equal(after.schema_version,4);assert.equal(after.steamLinks.length,3);
+  assert.equal(after.schema_version,backupVersion);assert.equal(after.steamLinks.length,3);
   assert.equal(after.items.find(i=>i.id===imported.items[0].libraryItemId).sourceTotalSeconds,0);
   assert.equal(after.items.find(i=>i.id===imported.items[1].libraryItemId).sourceTotalSeconds,null);
   assert.equal(after.items.find(i=>i.id===imported.items[2].libraryItemId).sourceTotalSeconds,7800);

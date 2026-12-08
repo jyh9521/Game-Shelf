@@ -8,6 +8,8 @@ import {PrismaClient} from "@prisma/client";
 import {chromium,expect} from "@playwright/test";
 import {key} from "./steam-preview-fixture.cjs";
 import {checkSteamImport,connect,assertion,stable} from "./steam-import-checks.mjs";
+import {checkPresentation} from "./presentation-checks.mjs";
+import {checkPresentationUpgrade} from "./presentation-upgrade.mjs";
 const root=resolve(process.env.IMPORT_QA_DIR??"engineering/steam-import-"+Date.now());mkdirSync(root,{recursive:true});
 const file=n=>resolve(root,n),token=randomBytes(24).toString("hex"),password=randomBytes(24).toString("hex");
 const listener=createServer();await new Promise(r=>listener.listen(0,"127.0.0.1",r));const port=listener.address().port;await new Promise(r=>listener.close(r));
@@ -29,7 +31,10 @@ async function api(path,method="GET",input,status=200,session=cookie,requestHead
 try{
   for(let i=0;i<100;i++){try{if((await fetch(base+"/api/health")).ok)break;}catch{}if(i===99||child.exitCode!==null)throw Error(log);await new Promise(r=>setTimeout(r,150));}
   await api("auth/setup","POST",{username:"qa",password,passwordConfirm:password,setupToken:token},201);
-  if(process.argv.includes("--baseline")){
+  if(process.argv.includes("--presentation")){
+    await checkPresentationUpgrade(file);
+    await checkPresentation({api,db,base,cookie,file});
+  }else if(process.argv.includes("--baseline")){
     await api("steam/account","GET",undefined,404);console.log("BASELINE steam-account=404 import=absent");
   }else{
     await api("steam/account","GET",undefined,401,"");
@@ -44,7 +49,7 @@ try{
     await api("steam/account/complete","POST",{query:pending.query},400);
     const bad=assertion((await api("steam/account/start","POST",{})).url);
     await api("steam/account/complete","POST",{query:bad.query.replace("qa-valid","invalid")},400);
-    const result=await checkSteamImport(api);
+    const result=await checkSteamImport(api, 5);
     const expired=await api("steam/import/preview","POST",{});
     await db.steamImportPreview.updateMany({data:{expiresAt:new Date(0)}});
     await api("steam/import","POST",{token:expired.token,confirmed:true,choices:[{appid:90004,gameId:null}]},409);
@@ -110,7 +115,7 @@ try{
     assert.equal((await api("backup/restore","POST",saved)).duplicate,true);
     await connect(api);const restored=await api("steam/import/preview","POST",{});assert.equal(restored.links.length,6);
     assert.equal((await api("steam/import","POST",{token:restored.token,confirmed:true,choices:[{appid:90001,gameId:result.target}]})).duplicate,1);
-    console.log("IMPORT PASS identity=session-bound replay=blocked import=atomic duplicate=stable concurrent=one personal=preserved backup=v4-roundtrip reverify=required desktop=1365 mobile=390");
+    console.log("IMPORT PASS identity=session-bound replay=blocked import=atomic duplicate=stable concurrent=one personal=preserved backup=v5-roundtrip reverify=required desktop=1365 mobile=390");
   }
   console.log("HTTP_CHECKS="+checks+" QA_ARTIFACTS="+root);
 }finally{await browser?.close();if(child.exitCode===null)child.kill();await exited;await db.$disconnect();writeFileSync(file("server.log"),log.replaceAll(token,"[QA]").replaceAll(password,"[QA]"));}

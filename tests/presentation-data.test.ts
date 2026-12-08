@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import test from "node:test";
+import { PrismaClient } from "@prisma/client";
+import { backupSchema, validateReferences } from "../src/lib/backup";
+import { formatApiError } from "../src/lib/client-api";
+import { demoBackup, demoGames } from "../src/lib/demo-collection";
+import { upstreamError } from "../src/lib/metadata-http";
+
+const sample = () => backupSchema.parse(demoBackup("http://127.0.0.1:3001"));
+const steamId = "76561198000000001";
+
+test("the presentation shelf has four works, six releases and seven independent copies", () => {
+  const b = sample();
+  validateReferences(b);
+  assert.deepEqual([b.games.length, b.releases.length, b.items.length, b.collections.length], [4,6,7,2]);
+  assert.ok(b.games.every(g => g.coverUrl.startsWith("http://127.0.0.1:3001/demo-covers/")));
+});
+
+test("v4 keeps its Steam links when upgraded to v5", () => {
+  const { steamIgnores, collections, ...old } = sample();
+  const link = { id:"link", steamId, appid:42, gameId:"tide", libraryItemId:"copy-0", createdAt:old.exportedAt };
+  const b = backupSchema.parse({ ...old, schema_version:4, steamLinks:[link] });
+  validateReferences(b);
+  assert.deepEqual(b.steamLinks,[link]); assert.deepEqual(b.steamIgnores,[]); assert.deepEqual(b.collections,[]);
+  const rule = { id:"rule", steamId, appid:42, title:"旧规则", createdAt:b.exportedAt };
+  assert.throws(() => validateReferences({...b,steamIgnores:[rule]}),/重复/);
+  assert.equal(backupSchema.safeParse({...b,steamBatches:[]}).success,false);
+});
+
+test("v5 rejects duplicate collection members, missing profiles and duplicate collection names", () => {
+  const b = sample(), [first] = b.collections;
+  for (const collections of [[{...first,gameIds:["rail","rail"]}], [{...first,gameIds:["absent"]}], [first,{...first,id:"another"}]]) {
+    assert.throws(() => validateReferences({...b,collections}));
+  }
+});
+
+test("formatApiError surfaces Retry-After guidance on 429 and Steam 403 gives privacy guidance", () => {
+  assert.match(formatApiError(429, { error: "Steam 已达到调用额度，请稍后再试。" }, "30"), /30 秒.*本地游戏库/);
+  assert.match(formatApiError(429, { error: "Steam 已达到调用额度，请稍后再试。" }, "120"), /约 2 分钟/);
+  assert.equal(formatApiError(429, { error: "Steam 已达到调用额度，请稍后再试。" }, null), "Steam 已达到调用额度，请稍后再试。");
+  assert.equal(formatApiError(400, { error: "输入无效", details: ["title: 必填"] }, "30"), "title: 必填");
+  const steamDenied = upstreamError("steam", 403);
+  assert.equal(steamDenied.status, 502);
+  assert.match(steamDenied.message, /STEAM_WEB_API_KEY.*游戏详情/);
+  const rawgDenied = upstreamError("rawg", 403);
+  assert.equal(rawgDenied.status, 502);
+  assert.doesNotMatch(rawgDenied.message, /STEAM_WEB_API_KEY/);
+});
+
+test("demoGames collections stay aligned with demoBackup and demo-local --reset preserves login", async () => {
+  const b = sample();
+  for (const c of b.collections) {
+    const matched = demoGames.filter(g => g.collections?.some(entry => entry.id === c.id && entry.name === c.name)).map(g => g.id).sort();
+    assert.deepEqual(matched, [...c.gameIds].sort());
+  }
+  const root = mkdtempSync(resolve(tmpdir(), "gameshelf-demo-test-"));
+  const port = "39451";
+  const demoDir = resolve(root, "demo-" + port);
+  const tsxCli = resolve("node_modules/tsx/dist/cli.mjs");
+  const runDemo = (...args: string[]) => execFileSync(process.execPath, [tsxCli, "scripts/demo-local.ts", port, ...args], {
+    env: { ...process.env, GAMESHELF_DEMO_ROOT: root }, encoding: "utf8", windowsHide: true
+  });
+  try {
+    runDemo("--prepare-only");
+    const loginBefore = readFileSync(resolve(demoDir, "login.json"), "utf8");
+    const dbUrl = "file:" + resolve(demoDir, "presentation.db").replaceAll("\\", "/");
+    let client = new PrismaClient({ datasourceUrl: dbUrl });
+    try {
+      assert.equal(await client.game.count(), 4);
+      assert.equal(await client.gameCollection.count(), 2);
+      await client.gameCollection.create({ data: { id: "rehearsal-extra", userId: "admin", name: "排练新增" } });
+    } finally { await client.$disconnect(); }
+
+    runDemo("--prepare-only");
+    client = new PrismaClient({ datasourceUrl: dbUrl });
+    try { assert.equal(await client.gameCollection.count(), 3); }
+    finally { await client.$disconnect(); }
+
+    runDemo("--reset", "--prepare-only");
+    assert.equal(readFileSync(resolve(demoDir, "login.json"), "utf8"), loginBefore);
+    assert.equal(existsSync(resolve(demoDir, "presentation.before-reset.db")), true);
+    client = new PrismaClient({ datasourceUrl: dbUrl });
+    try {
+      assert.equal(await client.game.count(), 4);
+      assert.equal(await client.gameCollection.count(), 2);
+    } finally { await client.$disconnect(); }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

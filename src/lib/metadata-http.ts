@@ -75,6 +75,9 @@ export function upstreamError(provider: HttpProvider, status: number, retryAfter
     return new MetadataError(429, label + " 已达到调用额度，请稍后再试。", retryAt);
   }
   if (status === 401 || status === 403) {
+    if (provider === "steam") {
+      return new MetadataError(502, "Steam 拒绝了请求，请检查服务器 STEAM_WEB_API_KEY，并确认 Steam 隐私设置中的「游戏详情」已设为公开。", undefined, status);
+    }
     return new MetadataError(502, label + " 拒绝了请求，请检查容器凭据或服务额度。", undefined, status);
   }
   return new MetadataError(502, label + " 暂时不可用，请稍后再试。");

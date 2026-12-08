@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "demo": "tsx scripts/demo-local.ts",
     "build": "prisma generate && next build --webpack",
     "start": "next start --hostname 0.0.0.0",
     "db:generate": "prisma generate",
@@ -18,6 +19,7 @@
     "test:steam-preview": "node tests/steam-preview-smoke.mjs",
     "test:release": "node tests/release-0.1.12.mjs",
     "test:steam-matching": "node tests/steam-preview-smoke.mjs --comparison",
+    "test:presentation": "node tests/steam-import-smoke.mjs --presentation",
     "test:steam-import": "node tests/steam-import-smoke.mjs"
   },
   "dependencies": {

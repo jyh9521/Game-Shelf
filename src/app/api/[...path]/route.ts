@@ -18,7 +18,11 @@ import { previewSteamLibrary, steamPreviewConfigured } from "@/lib/steam-preview
 import { compareSteamLibraryForUser } from "@/lib/steam-library-service";
 import { geminiTranslationConfigured, translateDescription } from "@/lib/gemini-translation";
 import { steamAccount, startSteamConnection, completeSteamConnection, disconnectSteam } from "@/lib/steam-account";
-import { prepareSteamImport, importSteamGames } from "@/lib/steam-import";
+import { prepareSteamImport, importSteamGames, updateSteamPlaytime } from "@/lib/steam-import";
+import { beforeSteamDeletion, listSteamIgnores, removeSteamIgnore, steamHistory } from "@/lib/steam-activity";
+import { playQueue, startPlaying } from "@/lib/play-queue";
+import { collectionOverview } from "@/lib/collection-overview";
+import { listCollections, saveCollection, deleteCollection, setMembership } from "@/lib/collections";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 class HttpError extends Error { constructor(public status:number,message:string){super(message);} }
@@ -95,9 +99,26 @@ async function handle(req:NextRequest,context:{params:Promise<{path:string[]}>})
       if(key==="steam/account/start" && method==="POST")return result(await startSteamConnection(user.id,sessionToken(req)!));
       if(key==="steam/account/complete" && method==="POST")return result(await completeSteamConnection(user.id,sessionToken(req)!,await body(req)));
       if(key==="steam/account" && method==="DELETE")return result(await disconnectSteam(user.id));
-      if(key==="steam/import/preview" && method==="POST")return result(await prepareSteamImport(user.id));
+      if(key==="steam/import/preview" && method==="POST")return result(await prepareSteamImport(user.id,req.body ? await body(req) : {}));
       if(key==="steam/import" && method==="POST")return result(await importSteamGames(user.id,await body(req)));
+      if(key==="steam/playtime" && method==="POST")return result(await updateSteamPlaytime(user.id,await body(req)));
+      if((key==="steam/history" || key==="steam/ignores") && method==="GET"){
+        const page=z.coerce.number().int().min(1).max(1000000).parse(req.nextUrl.searchParams.get("page")??1);
+        return result(await (key==="steam/history"?steamHistory(user.id,page):listSteamIgnores(user.id,page)));
+      }
+      if(path.length===3 && path[1]==="ignores" && method==="DELETE")return result(await removeSteamIgnore(user.id,path[2]));
     }
+    if(key==="play-queue" && method==="GET")return result(await playQueue(user.id));
+    if(key==="play-queue/start" && method==="POST")return result(await startPlaying(user.id,await body(req)));
+    if(key==="overview" && method==="GET")return result(await collectionOverview(user.id));
+    if(key==="collections" && method==="GET")return result(await listCollections(user.id,req.nextUrl.searchParams.get("game")??undefined));
+    if(key==="collections" && method==="POST")return result(await saveCollection(user.id,null,await body(req)),201);
+    if(path[0]==="collections" && path.length===2){
+      if(method==="PUT")return result(await saveCollection(user.id,path[1],await body(req)));
+      if(method==="DELETE")return result(await deleteCollection(user.id,path[1]));
+    }
+    if(path[0]==="collections" && path[2]==="games" && path.length===4 && (method==="PUT" || method==="DELETE"))
+      return result(await setMembership(user.id,path[1],path[3],method==="PUT"));
     if(key==="translations/description" && method==="POST"){
       if(!isAdmin)throw new HttpError(403,"仅实例管理员可以使用 Gemini 翻译");
       return result(await translateDescription(await body(req)));
@@ -135,7 +156,7 @@ async function handle(req:NextRequest,context:{params:Promise<{path:string[]}>})
       const id=path[1];if(!await ownsGame(user.id,id))throw new HttpError(404,"游戏不存在");
       if(path.length===2 && method==="GET"){
         const p=await db.userGameProfile.findUnique({where:{userId_gameId:{userId:user.id,gameId:id}},
-          include:{metadata:true,game:{include:{releases:{include:{platform:true,editions:true,contents:{where:{item:{userId:user.id}},include:{item:{include:{store:true}},edition:true}}}}}}}});
+          include:{metadata:true,game:{include:{releases:{include:{platform:true,editions:true,contents:{where:{item:{userId:user.id}},include:{item:{include:{store:true,steamLinks:{where:{userId:user.id},select:{id:true}}}},edition:true}}}}}}}});
         if(!p)throw new HttpError(404,"游戏不存在");
         return result(effectiveGame(p.game,p));
       }
@@ -145,6 +166,7 @@ async function handle(req:NextRequest,context:{params:Promise<{path:string[]}>})
         return result(await unlockField(user.id,id,unlockInput.parse(await body(req))));
       if(path.length===2 && method==="DELETE"){
         await db.$transaction(async tx=>{
+          await beforeSteamDeletion(tx,user.id,{gameId:id},req.nextUrl.searchParams.get("ignoreSteam")==="true");
           const contents=await tx.libraryItemContent.findMany({where:{release:{gameId:id},item:{userId:user.id}}});
           await tx.libraryItemContent.deleteMany({where:{id:{in:contents.map(c=>c.id)}}});
           await tx.libraryItem.deleteMany({where:{userId:user.id,contents:{none:{}}}});
@@ -173,8 +195,12 @@ async function handle(req:NextRequest,context:{params:Promise<{path:string[]}>})
       if(!content)throw new HttpError(404,"内容记录不存在");return result(content);
     }
     if(path[0]==="items" && path.length===2 && method==="DELETE"){
-      const item=await db.libraryItem.findFirst({where:{id:path[1],userId:user.id}});if(!item)throw new HttpError(404,"条目不存在");
-      await db.libraryItem.delete({where:{id:item.id}});return result({ok:true});
+      await db.$transaction(async tx=>{
+        await beforeSteamDeletion(tx,user.id,{libraryItemId:path[1]},req.nextUrl.searchParams.get("ignoreSteam")==="true");
+        const deleted=await tx.libraryItem.deleteMany({where:{id:path[1],userId:user.id}});
+        if(!deleted.count)throw new HttpError(404,"条目不存在");
+      });
+      return result({ok:true});
     }
     if(path[0]==="items" && path.length===2 && method==="PUT"){
       const item=await db.libraryItem.findFirst({where:{id:path[1],userId:user.id}});if(!item)throw new HttpError(404,"条目不存在");
@@ -186,7 +212,9 @@ async function handle(req:NextRequest,context:{params:Promise<{path:string[]}>})
     if(key==="backup/preview" && method==="POST"){
       const raw=await body(req),b=backupSchema.parse(raw);validateReferences(b);
       return result({games:b.games.length,items:b.items.length,relations:b.relations.length,relationHistory:b.relationHistory.length,
-        steamLinks:b.steamLinks.length,fieldHistory:b.fieldHistory.length,schemaVersion:b.schema_version,migratedFrom:raw.schema_version===4?null:raw.schema_version,empty:await db.game.count()===0});
+        steamLinks:b.steamLinks.length,steamIgnores:b.steamIgnores.length,fieldHistory:b.fieldHistory.length,schemaVersion:b.schema_version,
+        collections:b.collections.length,migratedFrom:raw.schema_version===b.schema_version?null:raw.schema_version,
+        empty:await db.game.count()===0 && await db.steamIgnore.count()===0 && await db.gameCollection.count()===0});
     }
     if(key==="backup/restore" && method==="POST")return result(await restoreBackup(backupSchema.parse(await body(req)),user.id));
     throw new HttpError(404,"接口不存在");

@@ -65,7 +65,7 @@ export function SteamLibraryPreview({ configured, disabled, libraryRevision, onO
       </form>
       {error && <div className="error" role="alert">{error}</div>}
       {result?.state === "no_visible_games" &&
-        <p role="status">Steam 没有返回可见游戏。游戏库可能为空，也可能是「游戏详情」的可见性受限。</p>}
+        <p role="status">Steam 没有返回可见游戏。游戏库可能为空，也可能是隐私设置受限：请在 Steam「个人资料 → 编辑个人资料 → 隐私设置」中将「我的个人资料」和「游戏详情」设为「公开」后再试。</p>}
       {list && <>
         <p role="status">{list.items.length} 款可见游戏（含玩过的免费游戏）。{list.skipped > 0 && `已跳过 ${list.skipped} 条重复或无效记录。`}</p>
         <p className="steam-match-notice">仅按标题、原名和本地化标题寻找候选，不代表 AppID 匹配或已拥有 Steam 版本。同名原作、重制版与不同发行版本仍需人工确认；未找到候选也不代表尚未入库。修改本地库后请重新预览。</p>
