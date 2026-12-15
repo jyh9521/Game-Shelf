@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-当前版本与部署模板为 **0.1.14**，包含 12 月发表预览的全部功能，并为本机演示库增加快照与恢复。从 0.1.13 升级、镜像信息与回退方式见 [0.1.14 发布说明](docs/releases/0.1.14.md)。
+当前版本与部署模板为 **0.1.15**，向个人博客的游戏档案靠拢：每款作品的游玩时间线（开始 / 通关 / 搁置 / AFK 与心得）、游玩历程页、0–10 分两位小数评分、愿望单、购入价格与花费统计、批量整理、CSV 导出、从博客 Markdown 档案批量导入，以及 HowLongToBeat 参考时长。备份升级为 v6。从 0.1.14 升级、镜像信息与回退方式见 [0.1.15 发布说明](docs/releases/0.1.15.md)。
 
 发表预览新增收藏总览、自定义合集与「下一款玩什么」。Steam 已验证账号支持导入历史、失败批次重新预览、删除忽略及来源时长确认更新。12 月 15 日的操作顺序和下旬 RC1 目标见[发表演示](docs/DEMO.md)与[开发进度](docs/PROGRESS.md)。
 
@@ -22,7 +22,7 @@
 
 生产构建、HTTP 接口、桌面 / 手机浏览器和 Docker Desktop Linux/amd64 容器已有验证记录；容器重建后的持久化与 UID/GID 99:100 写库已验证。**真实 Unraid 设备仍待验收。**
 
-封面上传、其他平台账号连接、后台同步、自定义标签、CSV 与定时备份仍在后续范围。需求范围见[修订版需求书](GameShelf_开发要求书_修订版.md)。
+封面上传、其他平台账号连接、后台同步、自定义标签与定时备份仍在后续范围。需求范围见[修订版需求书](GameShelf_开发要求书_修订版.md)。
 
 0.1.10 新增两项可选功能：[Steam 游戏库只读预览](docs/STEAM_PREVIEW.md)（不绑定或导入），以及 [Gemini 游戏简介翻译](docs/GEMINI_TRANSLATION.md)（先预览，采用并保存后才修改简介）。分别通过 `STEAM_WEB_API_KEY` 和 `GEMINI_API_KEY` 启用。
 
@@ -32,7 +32,7 @@
 
 ## 下载 / 部署
 
-公开镜像：[jyh9521/gameshelf](https://hub.docker.com/r/jyh9521/gameshelf)，固定版本 `jyh9521/gameshelf:0.1.14`，平台 **linux/amd64**。没有 GitHub Release 安装包。
+公开镜像：[jyh9521/gameshelf](https://hub.docker.com/r/jyh9521/gameshelf)，固定版本 `jyh9521/gameshelf:0.1.15`，平台 **linux/amd64**。没有 GitHub Release 安装包。
 
 ### Docker Compose
 
@@ -59,7 +59,7 @@ SQLite 应放在服务器本地文件系统，不直接使用 SMB / NFS / WebDAV
 
 ### Unraid
 
-使用 [unraid/gameshelf.xml](unraid/gameshelf.xml) 模板，镜像地址为 `jyh9521/gameshelf:0.1.14`。从旧容器升级时保留原挂载、端口、运行 UID/GID、代理设置和已配置的 API 变量。
+使用 [unraid/gameshelf.xml](unraid/gameshelf.xml) 模板，镜像地址为 `jyh9521/gameshelf:0.1.15`。从旧容器升级时保留原挂载、端口、运行 UID/GID、代理设置和已配置的 API 变量。
 
 默认映射 `/mnt/user/appdata/gameshelf` → `/data`，UID/GID 为 `99:100`；按实际存储池与端口调整。首次初始化凭据位于 `/mnt/user/appdata/gameshelf/setup-token`。模板未声称已收录 Unraid 应用商店，实机验收仍待完成。
 
@@ -116,7 +116,7 @@ npm run test:release
 
 `npm run test:metadata` 用合成供应商响应验证五个服务、游戏资料和封面确认、字段历史与解除锁定、备份 v1/v2/v3、两账号隔离及桌面 / 手机。不会调用真实供应商或使用个人凭据。
 
-`npm run test:cover-platforms` 在隔离库上检查 SteamGridDB 官方 CDN 形状、桌面 / 手机选图、平台编辑删除和备份往返。`npm run test:release` 是 0.1.14 的 Docker 验收：用已发布的 0.1.13 镜像建库，升级到候选镜像后检查数据、会话、v5 备份和发表预览接口，再用升级前快照回退到 0.1.13。旧版本的发布脚本保留在 `tests/release/`。发表预览的本地验收使用 `npm run test:presentation`。
+`npm run test:cover-platforms` 在隔离库上检查 SteamGridDB 官方 CDN 形状、桌面 / 手机选图、平台编辑删除和备份往返。`npm run test:release` 是 0.1.15 的 Docker 验收：用已发布的 0.1.14 镜像建库，升级到候选镜像后检查数据、会话、评分换算、v6 备份、游玩历程、愿望单、CSV 与博客导入接口，再用升级前快照回退到 0.1.14。旧版本的发布脚本保留在 `tests/release/`。发表预览的本地验收使用 `npm run test:presentation`。
 
 `npm run test:cover-pagination` 在隔离库和模拟 SteamGridDB 上验证翻页、空页后继续、选择后收起及末页封面保存（需要先构建应用）。
 
