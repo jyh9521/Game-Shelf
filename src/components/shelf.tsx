@@ -4,6 +4,7 @@ import {
   librarySorts,
   librarySortLabels,
   libraryRatings,
+  ratingLabels,
   type LibraryFilterOptions,
 } from "@/lib/library-query";
 import packageInfo from "../../package.json";
@@ -33,6 +34,7 @@ import {
   currencyDigits,
   formatPrice,
   parsePrice,
+  formatScore,
 } from "@/lib/domain";
 import type { Metadata, MetadataField, Selection } from "@/lib/metadata-domain";
 type Catalog = {
@@ -442,7 +444,7 @@ export default function Shelf() {
         genre: f.get("genre"),
         coverUrl: f.get("coverUrl"),
         status: f.get("status"),
-        rating: f.get("rating") ? Number(f.get("rating")) : null,
+        rating: String(f.get("rating") ?? "").trim() === "" ? null : Number(f.get("rating")),
         favorite: f.get("favorite") === "on",
         memo: f.get("memo"),
       };
@@ -683,7 +685,7 @@ export default function Shelf() {
     platform && catalog.platforms.find((p) => p.id === platform)?.name,
     status && (labels[status] ?? status),
     favorite && "已收藏",
-    rating && (rating === "unrated" ? "未评分" : `${rating} 星`),
+    rating && (ratingLabels[rating] ?? `${rating} 分段`),
     unclassified ? "未分类" : genre || null,
     year && (year === "unknown" ? "年份未知" : year),
   ].filter((v): v is string => Boolean(v));
@@ -967,7 +969,7 @@ export default function Shelf() {
             </section>
             <section className="filters" role="group" aria-label="筛选个人评分">
               <span>个人评分</span>
-              {["", ...libraryRatings].map((value) => (
+              {["", ...libraryRatings.filter((v) => v in ratingLabels)].map((value) => (
                 <button
                   key={value}
                   className={rating === value ? "favorite-filter selected" : "favorite-filter"}
@@ -977,7 +979,7 @@ export default function Shelf() {
                     setPage(1);
                   }}
                 >
-                  {value === "" ? "全部评分" : value === "unrated" ? "未评分" : `${value} 星`}
+                  {value === "" ? "全部评分" : ratingLabels[value]}
                 </button>
               ))}
             </section>
@@ -1148,7 +1150,7 @@ export default function Shelf() {
                           <div className="card-bottom">
                             <span>{g.genre || "未分类"}</span>
                             <span className="rating">
-                              {g.profiles[0]?.rating ? "★".repeat(g.profiles[0].rating) : "未评分"}
+                              {formatScore(g.profiles[0]?.rating ?? null)}
                             </span>
                           </div>
                         </div>
@@ -1629,7 +1631,9 @@ export default function Shelf() {
                   </span>
                 )}
                 <p className="rating">
-                  {detail.profiles[0]?.rating ? "★".repeat(detail.profiles[0].rating) : "未评分"}
+                  {detail.profiles[0]?.rating == null
+                    ? "未评分"
+                    : `${formatScore(detail.profiles[0].rating)} / 10 · 好评度 ${(detail.profiles[0].rating * 10).toFixed(1)}%`}
                 </p>
                 <p>
                   {detail.developer || "开发商未填写"} · {detail.genre || "未分类"}

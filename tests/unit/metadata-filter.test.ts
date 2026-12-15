@@ -57,7 +57,7 @@ test("年份与平台及拥有条件绑定同一发行和条目，不跨版本�
     wishlist: false,
     status: "CLEARED",
     favorite: true,
-    rating: 5,
+    rating: { gte: 500, lt: 600 },
   });
   assert.equal(q.page, 2);
   assert.deepEqual(q.orderBy, [{ metadata: { title: "asc" } }, { gameId: "asc" }]);

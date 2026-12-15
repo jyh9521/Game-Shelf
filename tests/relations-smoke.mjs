@@ -13,6 +13,7 @@ import {
   dropFutureColumns,
   legacyItem,
   legacyProfile,
+  scaleLegacyRatings,
 } from "./future-columns.mjs";
 
 const baseline = process.argv.includes("--baseline");
@@ -161,13 +162,14 @@ async function snapshot() {
   return JSON.stringify(result);
 }
 const before = await snapshot();
+const upgraded = scaleLegacyRatings(before);
 if (!baseline) await dropFutureColumns(db);
 await db.$disconnect();
 if (!baseline) {
   migrate(resolve("prisma/schema.prisma"));
   assert.equal(
     await snapshot(),
-    before,
+    upgraded,
     "additive migration preserves every legacy entity, credential and session",
   );
   assert.equal(await db.gameRelation.count(), 0);
@@ -555,7 +557,10 @@ try {
       stable({
         ...rest,
         schema_version: 1,
-        profiles: rest.profiles.map(legacyProfile),
+        profiles: rest.profiles.map((p) => ({
+          ...legacyProfile(p),
+          rating: p.rating && p.rating / 2,
+        })),
         items: rest.items.map(legacyItem),
       }),
       stable(v1),

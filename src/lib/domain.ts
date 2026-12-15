@@ -84,6 +84,15 @@ const statusEvents: Partial<Record<string, PlayEventKind>> = {
 export function statusEvent(before: string | null, status: string): PlayEventKind | null {
   return before === status ? null : (statusEvents[status] ?? null);
 }
+// Personal score on the 0-10 scale with at most two decimals; stored as hundredths.
+export const score = z
+  .number()
+  .min(0)
+  .max(10)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "评分最多保留两位小数");
+export const toStoredScore = (v: number | null) => (v === null ? null : Math.round(v * 100));
+export const fromStoredScore = (v: number | null) => (v === null ? null : v / 100);
+export const formatScore = (v: number | null) => (v === null ? "未评分" : v.toFixed(2));
 export const MAX_GAME_DESCRIPTION = 20000;
 export const normalize = (text: string) =>
   text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
@@ -136,7 +145,7 @@ export const gameInput = z
       .refine((v) => !v || /^https?:\/\//.test(v), "封面须为 http(s) 地址")
       .default(""),
     status: z.enum(statuses).default("UNPLAYED"),
-    rating: z.number().int().min(1).max(5).nullable().default(null),
+    rating: score.nullable().default(null),
     favorite: z.boolean().default(false),
     memo: text(20000).default(""),
   })

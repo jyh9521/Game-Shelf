@@ -16,7 +16,36 @@ export const librarySortLabels: Record<(typeof librarySorts)[number], string> = 
   title_desc: "标题：降序",
   updated_desc: "资料更新时间：最新优先",
 };
-export const libraryRatings = ["unrated", "1", "2", "3", "4", "5"] as const;
+// Score bands on the 0-10 scale: "8" means 8.00-8.99, "9" includes 10, "low" is below 5.
+export const libraryRatings = [
+  "unrated",
+  "9",
+  "8",
+  "7",
+  "6",
+  "5",
+  "low",
+  "4",
+  "3",
+  "2",
+  "1",
+  "0",
+] as const;
+export const ratingLabels: Record<string, string> = {
+  unrated: "未评分",
+  "9": "9 分以上",
+  "8": "8 分段",
+  "7": "7 分段",
+  "6": "6 分段",
+  "5": "5 分段",
+  low: "5 分以下",
+};
+function ratingWhere(band: (typeof libraryRatings)[number]) {
+  if (band === "unrated") return null;
+  if (band === "low") return { lt: 500 };
+  const n = Number(band) * 100;
+  return band === "9" ? { gte: n } : { gte: n, lt: n + 100 };
+}
 const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
   z.preprocess((v) => (v === "" ? undefined : v), z.enum(values).optional());
 const optionalYear = z.preprocess(
@@ -87,7 +116,7 @@ export function buildLibraryQuery(params: URLSearchParams, userId: string) {
     wishlist: false,
     ...(data.status ? { status: data.status } : {}),
     ...(data.favorite === "true" ? { favorite: true } : {}),
-    ...(data.rating ? { rating: data.rating === "unrated" ? null : Number(data.rating) } : {}),
+    ...(data.rating ? { rating: ratingWhere(data.rating) } : {}),
     ...(data.collection
       ? { collectionMembers: { some: { collectionId: data.collection, userId } } }
       : {}),

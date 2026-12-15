@@ -282,7 +282,7 @@ try {
     await expect(page.locator(".count")).toHaveText("2");
     await page
       .getByRole("group", { name: "筛选个人评分" })
-      .getByRole("button", { name: "5 星", exact: true })
+      .getByRole("button", { name: "5 分段", exact: true })
       .click();
     await expect(page.locator(".count")).toHaveText("1");
     await expect(page.getByRole("heading", { name: a.title, exact: true })).toBeVisible();

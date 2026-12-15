@@ -192,15 +192,17 @@ export function GameEditor({
               </select>
             </label>
             <label>
-              个人评分
-              <select name="rating" defaultValue={personal?.rating ?? ""}>
-                <option value="">未评分</option>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option value={n} key={n}>
-                    {"★".repeat(n)}
-                  </option>
-                ))}
-              </select>
+              个人评分（0–10，可留两位小数）
+              <input
+                name="rating"
+                type="number"
+                min="0"
+                max="10"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="留空表示未评分"
+                defaultValue={personal?.rating ?? ""}
+              />
             </label>
             <label className="wide">
               简介

@@ -9,6 +9,7 @@ import type { z } from "zod";
 import { db } from "./db";
 import { addOwnership } from "./library";
 import { recordStatusEvent } from "./play-events";
+import { fromStoredScore, toStoredScore } from "./domain";
 import { MetadataError } from "./metadata-http";
 import { metadataService } from "./metadata-service";
 import {
@@ -49,7 +50,7 @@ export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfi
         userId,
         gameId,
         status,
-        rating,
+        rating: fromStoredScore(rating),
         favorite,
         memo,
         wishlist,
@@ -135,7 +136,7 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
         userId,
         gameId: id,
         status,
-        rating,
+        rating: toStoredScore(rating),
         favorite,
         memo,
         wishlist,
@@ -202,7 +203,7 @@ export async function updateGame(
       where: { id: profile.id },
       data: {
         status,
-        rating,
+        rating: toStoredScore(rating),
         favorite,
         memo,
         overridesJson: encodeLocks(plan.locks, plan.values),

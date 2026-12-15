@@ -135,6 +135,7 @@ model UserGameProfile {
   userId String
   gameId String
   status String @default("UNPLAYED")
+  // Personal score 0-10 in hundredths (812 = 8.12).
   rating Int?
   favorite Boolean @default(false)
   memo String @default("")

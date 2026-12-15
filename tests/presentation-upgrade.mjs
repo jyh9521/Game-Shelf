@@ -97,7 +97,10 @@ export async function checkPresentationUpgrade(file) {
   migrate(resolve("prisma/schema.prisma"));
   const upgraded = new PrismaClient({ datasourceUrl: url });
   try {
-    assert.deepEqual(await snapshot(upgraded), original);
+    // 0.1.15 rescales the 1-5 star rating to a 0-10 score in hundredths.
+    const scaled = structuredClone(original);
+    scaled[4] = scaled[4].map((p) => ({ ...p, rating: p.rating === null ? null : p.rating * 200 }));
+    assert.deepEqual(await snapshot(upgraded), scaled);
     assert.deepEqual(
       await Promise.all([
         upgraded.gameCollection.count(),

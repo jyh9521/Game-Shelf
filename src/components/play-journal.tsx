@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client-api";
-import { localToday, playEventLabels, statusLabels } from "@/lib/domain";
+import { formatScore, localToday, playEventLabels, statusLabels } from "@/lib/domain";
 import { journalYear, journalYears, type JournalGame, type PlayJournal } from "@/lib/play-journal";
 
 function Thumb({ entry }: { entry: JournalGame }) {
@@ -127,7 +127,7 @@ export function PlayJournalView({
                           <strong>{game.title}</strong>
                           <small>
                             {statusLabels[game.status as keyof typeof statusLabels]}
-                            {game.rating ? " · " + "★".repeat(game.rating) : ""}
+                            {game.rating === null ? "" : " · " + formatScore(game.rating) + " 分"}
                           </small>
                           {note && <em className="journal-note">{note}</em>}
                         </span>

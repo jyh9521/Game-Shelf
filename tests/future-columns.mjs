@@ -18,3 +18,12 @@ export async function dropFutureColumns(db) {
 export const legacyProfile = ({ startedAt, finishedAt, wishlist, wishPriority, ...profile }) =>
   profile;
 export const legacyItem = ({ priceMinor, currency, acquiredAt, ...item }) => item;
+// 0.1.15 stores the personal score in hundredths of 10 (4 stars -> 800).
+export function scaleLegacyRatings(snapshot) {
+  const data = JSON.parse(snapshot);
+  data.userGameProfile = data.userGameProfile.map((p) => ({
+    ...p,
+    rating: p.rating === null ? null : p.rating * 200,
+  }));
+  return JSON.stringify(data);
+}

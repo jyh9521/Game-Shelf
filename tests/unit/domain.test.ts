@@ -42,7 +42,10 @@ test("时长覆盖不是叠加，未知不变成零", () => {
 });
 test("评分、标题及日期校验", () => {
   assert.equal(gameInput.safeParse({ title: "" }).success, false);
-  assert.equal(gameInput.safeParse({ title: "Test", rating: 0 }).success, false);
+  for (const rating of [-1, 10.01, 8.125])
+    assert.equal(gameInput.safeParse({ title: "Test", rating }).success, false, String(rating));
+  for (const rating of [0, 8.12, 10])
+    assert.equal(gameInput.safeParse({ title: "Test", rating }).success, true, String(rating));
   for (const v of ["2024", "2024-02", "2024-02-29", ""])
     assert.equal(date.safeParse(v).success, true, v);
   for (const v of ["2023-02-29", "2024-13", "2024-04-31", "tomorrow"])

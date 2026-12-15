@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { db } from "./db";
-import { gameInput, ownershipInput, date, statuses, playEventInput } from "./domain";
+import {
+  gameInput,
+  ownershipInput,
+  date,
+  statuses,
+  playEventInput,
+  score,
+  fromStoredScore,
+  toStoredScore,
+} from "./domain";
 import { hashToken } from "./auth";
 import {
   relationRecord,
@@ -168,6 +177,7 @@ const backupV6 = backupV5
       .array(
         v3Profile
           .extend({
+            rating: score.nullable(),
             wishlist: z.boolean(),
             wishPriority: z.number().int().min(0).max(3),
           })
@@ -225,10 +235,12 @@ export const backupSchema = z
   .transform((b) => ({
     ...b,
     schema_version: 6 as const,
+    // Before v6 ratings were 1-5 stars; they become the 0-10 score (4 stars -> 8).
     profiles: b.profiles.map((p) => ({
       wishlist: false,
       wishPriority: 0,
       ...p,
+      rating: b.schema_version < 6 && p.rating !== null ? p.rating * 2 : p.rating,
     })),
     items: b.items.map((i) => ({
       priceMinor: null as number | null,
@@ -397,6 +409,7 @@ export async function exportBackup(userId: string): Promise<Backup> {
       contents,
       profiles: profiles.map(({ userId, metadata, ...p }) => ({
         ...p,
+        rating: fromStoredScore(p.rating),
         overridesJson: encodeLocks(
           lockedFields(p.overridesJson),
           metadata ?? gamesById.get(p.gameId)!,
@@ -466,13 +479,21 @@ export async function restoreBackup(b: Backup, userId: string) {
   // Files from older versions gain empty play dates and prices; keep their original identity.
   const fitsV5 =
     !b.playEvents.length &&
-    b.profiles.every((p) => !p.wishlist && !p.wishPriority) &&
+    b.profiles.every(
+      (p) =>
+        !p.wishlist &&
+        !p.wishPriority &&
+        (p.rating === null || (p.rating >= 2 && Number.isInteger(p.rating / 2))),
+    ) &&
     b.items.every((i) => i.priceMinor === null && !i.currency && !i.acquiredAt);
   const { playEvents: _events, ...withoutEvents } = b;
   const v5 = {
     ...withoutEvents,
     schema_version: 5,
-    profiles: b.profiles.map(({ wishlist, wishPriority, ...p }) => p),
+    profiles: b.profiles.map(({ wishlist, wishPriority, ...p }) => ({
+      ...p,
+      rating: p.rating === null ? null : p.rating / 2,
+    })),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
   if (fitsV5)
@@ -532,7 +553,9 @@ export async function restoreBackup(b: Backup, userId: string) {
       await tx.edition.createMany({ data: b.editions });
       await tx.libraryItem.createMany({ data: b.items.map((i) => ({ ...i, userId })) });
       await tx.libraryItemContent.createMany({ data: b.contents });
-      await tx.userGameProfile.createMany({ data: b.profiles.map((p) => ({ ...p, userId })) });
+      await tx.userGameProfile.createMany({
+        data: b.profiles.map((p) => ({ ...p, rating: toStoredScore(p.rating), userId })),
+      });
       await tx.userGameMetadata.createMany({
         data: b.profiles.map((p) => {
           const g = games.get(p.gameId)!;

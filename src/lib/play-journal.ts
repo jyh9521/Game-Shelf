@@ -41,7 +41,12 @@ export async function playJournal(userId: string) {
   const playing: (JournalGame & { since: string })[] = [];
   for (const { metadata, game: base, playEvents, ...p } of profiles) {
     const m = metadata ?? base;
-    const game = { ...p, title: m.localizedTitle || m.title, coverUrl: m.coverUrl };
+    const game = {
+      ...p,
+      rating: p.rating === null ? null : p.rating / 100,
+      title: m.localizedTitle || m.title,
+      coverUrl: m.coverUrl,
+    };
     for (const e of playEvents)
       if (e.date) events.push({ ...e, kind: e.kind as PlayEventKind, game });
     if (p.status === "PLAYING")

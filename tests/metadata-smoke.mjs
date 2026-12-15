@@ -14,6 +14,7 @@ import {
   dropFutureColumns,
   legacyItem,
   legacyProfile,
+  scaleLegacyRatings,
 } from "./future-columns.mjs";
 import { env as providerEnv, title, coverUrl } from "./metadata-fixtures.cjs";
 
@@ -326,7 +327,7 @@ try {
     migrate(upgradeEnv, schema, "upgrade.log");
     assert.equal(
       await snapshot(),
-      original,
+      scaleLegacyRatings(original),
       "old tables, sessions, lock strings, ownership and restore markers unchanged",
     );
     assert.equal(await db.userGameMetadata.count(), 3);
@@ -441,7 +442,7 @@ try {
     assert.equal(after.description, "RAWG 的新版来源简介");
     assert.equal(after.coverUrl, coverUrl);
     assert.equal(after.developer, "旧库工作室");
-    assert.equal(after.profiles[0].rating, 4);
+    assert.equal(after.profiles[0].rating, 8);
     assert.equal(after.profiles[0].memo, "旧库独立备注");
     assert.equal(after.releases[0].releaseDate, "2005");
     assert.equal(sourceOf(await report(), "developer").source, null);

@@ -85,6 +85,11 @@ test("v6 keeps play events and prices; v5 gains empty values and rejects them", 
     [null, "", false, []],
   );
   assert.equal(backupSchema.safeParse({ ...b, schema_version: 5 }).success, false);
+  const starred = { ...legacyShape(), schema_version: 5 };
+  starred.profiles = starred.profiles.map((p) => ({ ...p, rating: 4 }));
+  assert.equal(backupSchema.parse(starred).profiles[0].rating, 8);
+  const scored = { ...b, profiles: b.profiles.map((p) => ({ ...p, rating: 8.12 })) };
+  assert.equal(backupSchema.parse(scored).profiles[0].rating, 8.12);
 });
 
 test("v5 rejects duplicate collection members, missing profiles and duplicate collection names", () => {
