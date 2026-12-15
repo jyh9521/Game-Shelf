@@ -145,7 +145,7 @@ try {
       { query: bad.query.replace("qa-valid", "invalid") },
       400,
     );
-    const result = await checkSteamImport(api, 5);
+    const result = await checkSteamImport(api, 6);
     const expired = await api("steam/import/preview", "POST", {});
     await db.steamImportPreview.updateMany({ data: { expiresAt: new Date(0) } });
     await api(
@@ -314,7 +314,7 @@ try {
       1,
     );
     console.log(
-      "IMPORT PASS identity=session-bound replay=blocked import=atomic duplicate=stable concurrent=one personal=preserved backup=v5-roundtrip reverify=required desktop=1365 mobile=390",
+      "IMPORT PASS identity=session-bound replay=blocked import=atomic duplicate=stable concurrent=one personal=preserved backup=v6-roundtrip reverify=required desktop=1365 mobile=390",
     );
   }
   console.log("HTTP_CHECKS=" + checks + " QA_ARTIFACTS=" + root);

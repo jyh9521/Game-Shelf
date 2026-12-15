@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalize, gameInput, date, effectiveSeconds } from "../../src/lib/domain";
+import {
+  normalize,
+  gameInput,
+  date,
+  effectiveSeconds,
+  playDates,
+  parsePrice,
+  formatPrice,
+} from "../../src/lib/domain";
 import { hashPassword, verifyPassword } from "../../src/lib/auth";
 import { backupSchema, validateReferences } from "../../src/lib/backup";
 test("中文、日文、全角英文检索规范化", () => {
@@ -67,4 +75,26 @@ test("版本化备份拒绝未知字段、未知版本和悬空引用", () => {
     releases: [{ id: "r", gameId: "missing", platformId: "PC", releaseDate: "", region: "" }],
   });
   assert.throws(() => validateReferences(b), /悬空引用/);
+});
+
+test("play dates fill only on a status change and prices use currency minor units", () => {
+  const empty = { startedAt: "", finishedAt: "" };
+  assert.deepEqual(playDates("UNPLAYED", "PLAYING", empty, "2026-12-15"), {
+    startedAt: "2026-12-15",
+    finishedAt: "",
+  });
+  assert.deepEqual(
+    playDates("PLAYING", "CLEARED", { startedAt: "2026-11", finishedAt: "" }, "2026-12-15"),
+    { startedAt: "2026-11", finishedAt: "2026-12-15" },
+  );
+  const input = { ...empty, title: "x" };
+  assert.deepEqual(playDates("CLEARED", "CLEARED", input, "2026-12-15"), empty);
+  assert.deepEqual(playDates(null, "BACKLOG", empty, "2026-12-15"), empty);
+  assert.equal(parsePrice("59.9", "CNY"), 5990);
+  assert.equal(parsePrice("7980", "JPY"), 7980);
+  assert.equal(parsePrice("", "USD"), null);
+  assert.throws(() => parsePrice("1.5", "JPY"));
+  assert.throws(() => parsePrice("1.999", "USD"));
+  assert.equal(formatPrice(5990, "CNY"), "CNY 59.90");
+  assert.equal(formatPrice(7980, "JPY"), "JPY 7980");
 });

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client-api";
-import { statuses, statusLabels } from "@/lib/domain";
+import { formatPrice, statuses, statusLabels } from "@/lib/domain";
 import type { CollectionOverview } from "@/lib/collection-overview";
 import type { CollectionSummary } from "@/lib/collections";
 
@@ -134,6 +134,52 @@ export function Overview({
               )}
             </section>
           </div>
+          <section className="panel spending-panel">
+            <h2>购入花费</h2>
+            {!data.spending.length ? (
+              <p>在拥有记录里填写购入价格后，这里会按年份、平台和渠道汇总花费。</p>
+            ) : (
+              <>
+                <p>按拥有记录的购入价格汇总，不同币种分开统计，不做汇率换算。</p>
+                {data.spending.map((s) => (
+                  <div className="spending" key={s.currency}>
+                    <div className="spending-total">
+                      <strong>{formatPrice(s.total, s.currency)}</strong>
+                      <span>{s.count} 份有价格的拥有记录</span>
+                    </div>
+                    <div className="spending-lists">
+                      {(
+                        [
+                          ["按年份", s.years, "年份未记录"],
+                          ["按平台", s.platforms, "平台未知"],
+                          ["按渠道", s.stores, "未指定渠道"],
+                        ] as const
+                      ).map(([label, rows, fallback]) => (
+                        <div key={label}>
+                          <h3>{label}</h3>
+                          {rows.map((r) => (
+                            <div className="distribution" key={r.name}>
+                              <span>{r.name || fallback}</span>
+                              <strong>{formatPrice(r.total, s.currency)}</strong>
+                              <span className="bar-track">
+                                <i
+                                  style={{
+                                    width:
+                                      (100 * r.total) / Math.max(...rows.map((x) => x.total), 1) +
+                                      "%",
+                                  }}
+                                />
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
         </>
       ) : (
         !error && <p role="status">正在统计收藏…</p>

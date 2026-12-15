@@ -62,7 +62,7 @@ export function demoBackup(origin: string) {
   const copies = [...releases, releases.find((r) => r.gameId === "rail")!];
   return {
     format: "gameshelf",
-    schema_version: 5,
+    schema_version: 6,
     exportedAt: date,
     platforms: defaultPlatforms.map(([id, name]) => ({ id, name })),
     stores: defaultStores.map(([id, name]) => ({ id, name })),
@@ -76,20 +76,27 @@ export function demoBackup(origin: string) {
     })),
     releases,
     editions: [],
-    items: copies.map((r, i) => ({
-      id: "copy-" + i,
-      storeId: r.platformId === "PC" ? "GOG" : r.gameId === "rail" ? "PHYSICAL" : "NINTENDO",
-      mediaType: r.gameId === "rail" ? "PHYSICAL" : "DIGITAL",
-      accessStatus: "ACTIVE",
-      acquisitionType:
+    items: copies.map((r, i) => {
+      const acquisitionType =
         r.gameId === "orbit" || r.id === "tide-NS1"
           ? "SUBSCRIPTION"
           : r.id === "lantern-PC"
             ? "UNKNOWN"
-            : "PURCHASE",
-      sourceTotalSeconds: null,
-      createdAt: date,
-    })),
+            : "PURCHASE";
+      const paid = acquisitionType === "PURCHASE";
+      return {
+        id: "copy-" + i,
+        storeId: r.platformId === "PC" ? "GOG" : r.gameId === "rail" ? "PHYSICAL" : "NINTENDO",
+        mediaType: r.gameId === "rail" ? "PHYSICAL" : "DIGITAL",
+        accessStatus: "ACTIVE",
+        acquisitionType,
+        sourceTotalSeconds: null,
+        priceMinor: paid ? [6800, 19800, 4800][i % 3] : null,
+        currency: paid ? "CNY" : "",
+        acquiredAt: paid ? `2026-${String(3 + i).padStart(2, "0")}` : "",
+        createdAt: date,
+      };
+    }),
     contents: copies.map((r, i) => ({
       id: "content-" + i,
       libraryItemId: "copy-" + i,
@@ -103,6 +110,8 @@ export function demoBackup(origin: string) {
       favorite: g.favorite,
       rating: null,
       memo: "",
+      startedAt: "",
+      finishedAt: "",
       overridesJson: "{}",
     })),
     collections: [

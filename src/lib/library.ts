@@ -93,6 +93,9 @@ export async function addOwnership(
       accessStatus: input.accessStatus,
       manualTotalOverride: input.manualTotalOverride,
       manualExtraSeconds: input.manualExtraSeconds,
+      priceMinor: input.priceMinor,
+      currency: input.currency,
+      acquiredAt: input.acquiredAt,
       contents: { create: { id: randomUUID(), releaseId: release.id, editionId: edition?.id } },
     },
   });

@@ -349,6 +349,8 @@ export async function checkPresentation({ api, db, base, cookie, file }) {
     await db.steamIgnore.deleteMany();
     const { collections, steamIgnores, ...v4 } = saved;
     v4.schema_version = 4;
+    v4.profiles = v4.profiles.map(({ startedAt, finishedAt, ...p }) => p);
+    v4.items = v4.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i);
     assert.equal((await api("backup/preview", "POST", v4)).migratedFrom, 4);
     await api("backup/restore", "POST", v4);
     const migrated = await api("backup");
@@ -406,6 +408,6 @@ export async function checkPresentation({ api, db, base, cookie, file }) {
     await browser.close();
   }
   console.log(
-    "PRESENTATION PASS overview, collections, scoped picker, offline demo, atomic retry, time changes, ignores and v5 restore; desktop 1365 / mobile 390",
+    "PRESENTATION PASS overview, collections, scoped picker, offline demo, atomic retry, time changes, ignores and v6 restore; desktop 1365 / mobile 390",
   );
 }

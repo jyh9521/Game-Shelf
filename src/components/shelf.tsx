@@ -10,6 +10,7 @@ import packageInfo from "../../package.json";
 import { api } from "@/lib/client-api";
 import { GameRelations } from "./game-relations";
 import { GameEditor } from "./game-editor";
+import { PlayJournalView } from "./play-journal";
 import { FieldHistory } from "./field-history";
 import { SourceLink } from "./metadata-lookup";
 import { PlatformManager, type PlatformEntry } from "./platform-manager";
@@ -23,6 +24,10 @@ import {
   mediaTypes,
   acquisitions,
   accessStatuses,
+  currencies,
+  currencyDigits,
+  formatPrice,
+  parsePrice,
 } from "@/lib/domain";
 import type { Metadata, MetadataField, Selection } from "@/lib/metadata-domain";
 type Catalog = {
@@ -43,6 +48,7 @@ const viewLabels = {
   library: "游戏库",
   overview: "收藏总览",
   picker: "下一款玩什么",
+  journal: "游玩历程",
   platforms: "平台管理",
   backup: "备份与恢复",
   steam: "Steam 预览",
@@ -59,6 +65,8 @@ type Profile = {
   rating: number | null;
   favorite: boolean;
   memo: string;
+  startedAt: string;
+  finishedAt: string;
   overridesJson: string;
 };
 type Item = {
@@ -70,6 +78,9 @@ type Item = {
   manualTotalOverride: number | null;
   sourceTotalSeconds: number | null;
   manualExtraSeconds: number;
+  priceMinor: number | null;
+  currency: string;
+  acquiredAt: string;
   store: { name: string } | null;
   steamLinks?: { id: string }[];
 };
@@ -209,8 +220,55 @@ function OwnershipFields({ catalog }: { catalog: Catalog }) {
         地区
         <input name="region" placeholder="如日本 / 全球" maxLength={80} />
       </label>
+      <PriceFields />
     </div>
   );
+}
+function PriceFields({ item }: { item?: Item }) {
+  const currency = item?.currency || "CNY";
+  return (
+    <>
+      <label>
+        购入价格
+        <input
+          name="price"
+          inputMode="decimal"
+          placeholder="留空表示未记录"
+          defaultValue={
+            item?.priceMinor == null
+              ? ""
+              : (item.priceMinor / 10 ** currencyDigits(currency)).toFixed(currencyDigits(currency))
+          }
+        />
+      </label>
+      <label>
+        币种
+        <select name="currency" defaultValue={currency}>
+          {currencies.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        购入日期
+        <input
+          name="acquiredAt"
+          placeholder="2024 / 2024-05 / 2024-05-20"
+          maxLength={10}
+          defaultValue={item?.acquiredAt ?? ""}
+        />
+      </label>
+    </>
+  );
+}
+function priceFrom(f: FormData) {
+  const currency = String(f.get("currency") ?? "");
+  const priceMinor = parsePrice(String(f.get("price") ?? ""), currency);
+  return {
+    priceMinor,
+    currency: priceMinor === null ? "" : currency,
+    acquiredAt: String(f.get("acquiredAt") ?? "").trim(),
+  };
 }
 function ownershipFrom(f: FormData) {
   const val = (k: string) => String(f.get(k) ?? "");
@@ -222,6 +280,7 @@ function ownershipFrom(f: FormData) {
     accessStatus: val("accessStatus"),
     manualTotalOverride: val("hours") === "" ? null : Math.round(Number(val("hours")) * 3600),
     manualExtraSeconds: 0,
+    ...priceFrom(f),
     releaseDate: val("releaseDate"),
     edition: val("edition"),
     region: val("region"),
@@ -395,6 +454,8 @@ export default function Shelf() {
         rating: f.get("rating") ? Number(f.get("rating")) : null,
         favorite: f.get("favorite") === "on",
         memo: f.get("memo"),
+        startedAt: String(f.get("startedAt") ?? "").trim(),
+        finishedAt: String(f.get("finishedAt") ?? "").trim(),
       };
       await api(
         editor === "new" ? "games" : `games/${editor.id}`,
@@ -679,6 +740,12 @@ export default function Shelf() {
             }}
           >
             <span aria-hidden="true">✦</span>下一款玩什么
+          </button>
+          <button
+            className={view === "journal" ? "active" : ""}
+            onClick={() => switchView("journal")}
+          >
+            <span aria-hidden="true">◐</span>游玩历程
           </button>
           <button
             className={view === "platforms" ? "active" : ""}
@@ -1093,6 +1160,13 @@ export default function Shelf() {
             }}
           />
         )}
+        {view === "journal" && (
+          <PlayJournalView
+            revision={libraryRevision}
+            onOpen={(id) => void run(async () => setDetail(await api<Game>("games/" + id)))}
+            browseStatus={(status) => browse({ status })}
+          />
+        )}
         {view === "picker" && (
           <PlayPicker
             revision={libraryRevision}
@@ -1132,8 +1206,8 @@ export default function Shelf() {
                 <span className="panel-icon">↗</span>
                 <h2>导出完整数据</h2>
                 <p>
-                  导出格式为 v5，包含自定义合集、Steam
-                  关联与忽略规则、字段历史、作品关系、拥有记录及个人资料。支持恢复 v1 至 v5
+                  导出格式为 v6，包含游玩日期、购入价格、自定义合集、Steam
+                  关联与忽略规则、字段历史、作品关系、拥有记录及个人资料。支持恢复 v1 至 v6
                   备份。恢复后需重新验证 Steam 账号。封面仅保存远程链接。
                 </p>
                 <button
@@ -1184,7 +1258,7 @@ export default function Shelf() {
                     </strong>
                     {preview.migratedFrom && (
                       <p>
-                        v{preview.migratedFrom} 备份将迁移为 v5，保留原有资料。
+                        v{preview.migratedFrom} 备份将迁移为 v6，保留原有资料。
                         {preview.migratedFrom === 1 && "作品关系初始为空。"}
                       </p>
                     )}
@@ -1374,6 +1448,7 @@ export default function Shelf() {
                     manualTotalOverride:
                       f.get("hours") === "" ? null : Math.round(Number(f.get("hours")) * 3600),
                     manualExtraSeconds: Math.round(Number(f.get("extra")) * 3600),
+                    ...priceFrom(f),
                   });
                   if (detail) setDetail(await api<Game>(`games/${detail.id}`));
                   setItemEditor(null);
@@ -1435,6 +1510,7 @@ export default function Shelf() {
                     defaultValue={itemEditor.manualExtraSeconds / 3600}
                   />
                 </label>
+                <PriceFields item={itemEditor} />
               </div>
               {error && (
                 <p role="alert" className="error">
@@ -1492,6 +1568,13 @@ export default function Shelf() {
                 <p>
                   {detail.developer || "开发商未填写"} · {detail.genre || "未分类"}
                 </p>
+                {(detail.profiles[0]?.startedAt || detail.profiles[0]?.finishedAt) && (
+                  <p className="muted">
+                    {detail.profiles[0].startedAt && `开始于 ${detail.profiles[0].startedAt}`}
+                    {detail.profiles[0].startedAt && detail.profiles[0].finishedAt && " · "}
+                    {detail.profiles[0].finishedAt && `完成于 ${detail.profiles[0].finishedAt}`}
+                  </p>
+                )}
               </div>
             </div>
             <p className="preserve">{detail.description || "还没有简介。"}</p>
@@ -1508,6 +1591,9 @@ export default function Shelf() {
                     <small>
                       {r.releaseDate || "发行日期未知"} · {labels[c.item.acquisitionType]} ·{" "}
                       {labels[c.item.accessStatus]}
+                      {c.item.priceMinor !== null &&
+                        ` · ${formatPrice(c.item.priceMinor, c.item.currency)}`}
+                      {c.item.acquiredAt && ` · ${c.item.acquiredAt} 购入`}
                     </small>
                   </div>
                   <span>

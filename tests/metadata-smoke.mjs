@@ -9,6 +9,12 @@ import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { createServer } from "node:net";
 import { chromium, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import {
+  addFutureColumns,
+  dropFutureColumns,
+  legacyItem,
+  legacyProfile,
+} from "./future-columns.mjs";
 import { env as providerEnv, title, coverUrl } from "./metadata-fixtures.cjs";
 
 const baseline = process.argv.includes("--baseline");
@@ -92,6 +98,7 @@ for (const entry of [
 const upgradeEnv = makeEnv("upgrade", !baseline);
 migrate(upgradeEnv, resolve(legacy, "schema.prisma"), "legacy-migrate.log");
 const db = new PrismaClient({ datasourceUrl: upgradeEnv.DATABASE_URL });
+await addFutureColumns(db);
 const canonical = (value) => {
   if (Array.isArray(value))
     return [...value].sort((a, b) => a.id.localeCompare(b.id)).map(canonical);
@@ -195,9 +202,9 @@ async function seed() {
     ],
     releases: await db.release.findMany(),
     editions: [],
-    items: [{ ...owned, createdAt: owned.createdAt.toISOString() }],
+    items: [{ ...legacyItem(owned), createdAt: owned.createdAt.toISOString() }],
     contents: await db.libraryItemContent.findMany(),
-    profiles: [profileData],
+    profiles: [legacyProfile(profileData)],
     relations: [],
     relationHistory: [],
   };
@@ -315,6 +322,7 @@ try {
   const legacyBackups = await seed(),
     original = await snapshot();
   if (!baseline) {
+    await dropFutureColumns(db);
     migrate(upgradeEnv, schema, "upgrade.log");
     assert.equal(
       await snapshot(),
@@ -573,7 +581,7 @@ try {
     );
     assert.equal(manual.title, "QA API 失败后仍可手填");
     const v3 = await get("backup");
-    assert.equal(v3.schema_version, 5);
+    assert.equal(v3.schema_version, 6);
     assert.ok(v3.fieldHistory.some((e) => e.action === "UNLOCK" && e.field === "description"));
     assert.ok(
       v3.fieldHistory.some((e) => e.field === "coverUrl" && e.source?.provider === "steamgriddb"),

@@ -107,6 +107,10 @@ model LibraryItem {
   sourceTotalSeconds Int?
   manualTotalOverride Int?
   manualExtraSeconds Int @default(0)
+  // Paid amount in the currency's minor unit; null means unknown.
+  priceMinor Int?
+  currency String @default("")
+  acquiredAt String @default("")
   createdAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id])
   store Store? @relation(fields: [storeId], references: [id])
@@ -134,6 +138,8 @@ model UserGameProfile {
   rating Int?
   favorite Boolean @default(false)
   memo String @default("")
+  startedAt String @default("")
+  finishedAt String @default("")
   overridesJson String @default("{}")
   user User @relation(fields: [userId], references: [id])
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)

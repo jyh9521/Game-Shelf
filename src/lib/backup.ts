@@ -62,7 +62,15 @@ const backupV1 = z
     items: z
       .array(
         ownershipInput
-          .omit({ platformId: true, releaseDate: true, region: true, edition: true })
+          .omit({
+            platformId: true,
+            releaseDate: true,
+            region: true,
+            edition: true,
+            priceMinor: true,
+            currency: true,
+            acquiredAt: true,
+          })
           .extend({ id, sourceTotalSeconds: nullableSeconds, createdAt: timestamp })
           .strict(),
       )
@@ -150,6 +158,23 @@ const backupV5 = backupV4
     collections: z.array(collectionRecord).max(100000),
   })
   .strict();
+const backupV6 = backupV5
+  .extend({
+    schema_version: z.literal(6),
+    profiles: z.array(v3Profile.extend({ startedAt: date, finishedAt: date }).strict()).max(100000),
+    items: z
+      .array(
+        backupV1.shape.items.element
+          .extend({
+            priceMinor: ownershipInput.shape.priceMinor.unwrap(),
+            currency: ownershipInput.shape.currency.unwrap(),
+            acquiredAt: date,
+          })
+          .strict(),
+      )
+      .max(300000),
+  })
+  .strict();
 function validateLocks(
   b: Pick<z.infer<typeof backupV3>, "games" | "profiles">,
   ctx: z.RefinementCtx,
@@ -173,13 +198,27 @@ function validateLocks(
 }
 // Old versions gain empty link data; no backup can restore account authentication.
 export const backupSchema = z
-  .discriminatedUnion("schema_version", [backupV1, backupV2, backupV3, backupV4, backupV5])
+  .discriminatedUnion("schema_version", [
+    backupV1,
+    backupV2,
+    backupV3,
+    backupV4,
+    backupV5,
+    backupV6,
+  ])
   .superRefine((b, ctx) => {
     if ("fieldHistory" in b) validateLocks(b, ctx);
   })
   .transform((b) => ({
     ...b,
-    schema_version: 5 as const,
+    schema_version: 6 as const,
+    profiles: b.profiles.map((p) => ({ startedAt: "", finishedAt: "", ...p })),
+    items: b.items.map((i) => ({
+      priceMinor: null as number | null,
+      currency: "",
+      acquiredAt: "",
+      ...i,
+    })),
     relations: "relations" in b ? b.relations : [],
     relationHistory: "relationHistory" in b ? b.relationHistory : [],
     fieldHistory: "fieldHistory" in b ? b.fieldHistory : [],
@@ -319,7 +358,7 @@ export async function exportBackup(userId: string): Promise<Backup> {
     const gamesByProfile = new Map(profiles.map((p) => [p.id, p.gameId]));
     return backupSchema.parse({
       format: "gameshelf",
-      schema_version: 5,
+      schema_version: 6,
       exportedAt: new Date().toISOString(),
       platforms: await tx.platform.findMany(),
       stores: await tx.store.findMany(),
@@ -398,8 +437,20 @@ export async function restoreBackup(b: Backup, userId: string) {
   };
   const importId = hashToken(userId + JSON.stringify(canonical({ ...b, exportedAt: "" })));
   const compatibleIds = [importId];
-  const { steamIgnores, collections, ...v4 } = b;
-  const fitsV4 = !steamIgnores.length && !collections.length;
+  // Files from older versions gain empty play dates and prices; keep their original identity.
+  const fitsV5 =
+    b.profiles.every((p) => !p.startedAt && !p.finishedAt) &&
+    b.items.every((i) => i.priceMinor === null && !i.currency && !i.acquiredAt);
+  const v5 = {
+    ...b,
+    schema_version: 5,
+    profiles: b.profiles.map(({ startedAt, finishedAt, ...p }) => p),
+    items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
+  };
+  if (fitsV5)
+    compatibleIds.push(hashToken(userId + JSON.stringify(canonical({ ...v5, exportedAt: "" }))));
+  const { steamIgnores, collections, ...v4 } = v5;
+  const fitsV4 = fitsV5 && !steamIgnores.length && !collections.length;
   if (fitsV4)
     compatibleIds.push(
       hashToken(userId + JSON.stringify(canonical({ ...v4, schema_version: 4, exportedAt: "" }))),

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "./db";
 import { MetadataError } from "./metadata-http";
+import { localToday } from "./domain";
 
 const queueStates = ["BACKLOG", "UNPLAYED"];
 const playableRelease = (userId: string, platformId?: string) => ({
@@ -61,14 +62,19 @@ const startInput = z
   .strict();
 export async function startPlaying(userId: string, raw: unknown) {
   const { gameId, platformId } = startInput.parse(raw);
-  const updated = await db.userGameProfile.updateMany({
-    where: {
-      userId,
-      gameId,
-      status: { in: queueStates },
-      game: { releases: { some: playableRelease(userId, platformId) } },
-    },
-    data: { status: "PLAYING" },
+  const where = {
+    userId,
+    gameId,
+    status: { in: queueStates },
+    game: { releases: { some: playableRelease(userId, platformId) } },
+  };
+  const updated = await db.$transaction(async (tx) => {
+    const done = await tx.userGameProfile.updateMany({ where, data: { status: "PLAYING" } });
+    await tx.userGameProfile.updateMany({
+      where: { userId, gameId, startedAt: "" },
+      data: { startedAt: localToday() },
+    });
+    return done;
   });
   if (!updated.count) throw new MetadataError(409, "这款游戏的状态或可用版本已变化，请重新挑选。");
   return { ok: true };

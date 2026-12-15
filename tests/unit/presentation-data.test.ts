@@ -23,8 +23,17 @@ test("the presentation shelf has four works, six releases and seven independent 
   assert.ok(b.games.every((g) => g.coverUrl.startsWith("http://127.0.0.1:3001/demo-covers/")));
 });
 
-test("v4 keeps its Steam links when upgraded to v5", () => {
-  const { steamIgnores, collections, ...old } = sample();
+const legacyShape = () => {
+  const b = sample();
+  return {
+    ...b,
+    profiles: b.profiles.map(({ startedAt, finishedAt, ...p }) => p),
+    items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
+  };
+};
+
+test("v4 keeps its Steam links when upgraded to v6", () => {
+  const { steamIgnores, collections, ...old } = legacyShape();
   const link = {
     id: "link",
     steamId,
@@ -41,6 +50,30 @@ test("v4 keeps its Steam links when upgraded to v5", () => {
   const rule = { id: "rule", steamId, appid: 42, title: "旧规则", createdAt: b.exportedAt };
   assert.throws(() => validateReferences({ ...b, steamIgnores: [rule] }), /重复/);
   assert.equal(backupSchema.safeParse({ ...b, steamBatches: [] }).success, false);
+});
+
+test("v6 keeps play dates and prices; v5 gains empty values and rejects them", () => {
+  const b = sample();
+  validateReferences(b);
+  assert.equal(b.schema_version, 6);
+  assert.ok(b.items.some((i) => i.priceMinor === 6800 && i.currency === "CNY"));
+  const dated = {
+    ...b,
+    profiles: b.profiles.map((p) => ({ ...p, startedAt: "2026-12", finishedAt: "2026-12-14" })),
+  };
+  assert.equal(backupSchema.parse(dated).profiles[0].finishedAt, "2026-12-14");
+  assert.equal(
+    backupSchema.safeParse({ ...dated, profiles: [{ ...dated.profiles[0], startedAt: "12/1" }] })
+      .success,
+    false,
+  );
+  const v5 = backupSchema.parse({ ...legacyShape(), schema_version: 5 });
+  assert.equal(v5.schema_version, 6);
+  assert.deepEqual(
+    [v5.items[0].priceMinor, v5.items[0].currency, v5.profiles[0].startedAt],
+    [null, "", ""],
+  );
+  assert.equal(backupSchema.safeParse({ ...b, schema_version: 5 }).success, false);
 });
 
 test("v5 rejects duplicate collection members, missing profiles and duplicate collection names", () => {

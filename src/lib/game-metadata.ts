@@ -8,6 +8,7 @@ import type {
 import type { z } from "zod";
 import { db } from "./db";
 import { addOwnership } from "./library";
+import { playDates } from "./domain";
 import { MetadataError } from "./metadata-http";
 import { metadataService } from "./metadata-service";
 import {
@@ -33,7 +34,8 @@ type GameRow = Metadata & { id: string; updatedAt: Date; searchText: string };
 
 export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfile) {
   const effective = profile.metadata ?? game;
-  const { id, userId, gameId, status, rating, favorite, memo, overridesJson } = profile;
+  const { id, userId, gameId, status, rating, favorite, memo, startedAt, finishedAt } = profile;
+  const { overridesJson } = profile;
   return {
     ...game,
     ...metadataOf(effective),
@@ -50,6 +52,8 @@ export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfi
         rating,
         favorite,
         memo,
+        startedAt,
+        finishedAt,
         overridesJson: encodeLocks(lockedFields(overridesJson), effective),
       },
     ],
@@ -112,6 +116,7 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
   const selected = metadataService().resolve(userId, input.candidates);
   const plan = planMetadataSave(input, null, new Set(), {}, selected, input.manualFields);
   const { status, rating, favorite, memo, ownership } = input;
+  const dates = playDates(null, status, input);
   return db.$transaction(async (tx) => {
     const id = randomUUID(),
       now = new Date(),
@@ -134,6 +139,7 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
         rating,
         favorite,
         memo,
+        ...dates,
         overridesJson: encodeLocks(plan.locks, plan.values),
         metadata: {
           create: projection(
@@ -181,6 +187,7 @@ export async function updateGame(
       input.manualFields,
     );
     const { status, rating, favorite, memo } = input;
+    const dates = playDates(profile.status, status, input);
     const changed = plan.events.length > 0,
       revision = oldRevision + Number(changed);
     const now = changed ? new Date() : effective.updatedAt;
@@ -197,6 +204,7 @@ export async function updateGame(
         rating,
         favorite,
         memo,
+        ...dates,
         overridesJson: encodeLocks(plan.locks, plan.values),
         ...(changed || !profile.metadata
           ? { metadata: { upsert: { create: data, update: data } } }

@@ -29,6 +29,38 @@ export const acquisitions = [
   "UNKNOWN",
 ] as const;
 export const accessStatuses = ["ACTIVE", "EXPIRED", "RETURNED", "REVOKED", "UNKNOWN"] as const;
+export const finishedStatuses = ["CLEARED", "COMPLETED"] as const;
+export const currencies = ["CNY", "JPY", "USD", "HKD", "TWD", "EUR", "GBP", "KRW"] as const;
+const zeroDecimal = new Set(["JPY", "KRW", "TWD"]);
+export const currencyDigits = (currency: string) => (zeroDecimal.has(currency) ? 0 : 2);
+export function formatPrice(minor: number, currency: string) {
+  const digits = currencyDigits(currency);
+  return (currency ? currency + " " : "") + (minor / 10 ** digits).toFixed(digits);
+}
+export function parsePrice(text: string, currency: string): number | null {
+  const value = text.trim();
+  if (!value) return null;
+  const digits = currencyDigits(currency);
+  if (!new RegExp(`^\\d+(\\.\\d{0,${digits}})?$`).test(value))
+    throw new Error(digits ? "价格最多保留两位小数" : "该币种价格须为整数");
+  return Math.round(Number(value) * 10 ** digits);
+}
+export const localToday = () => new Date().toLocaleDateString("sv-SE");
+// Fill a missing start / finish date only when the status actually moves there.
+export function playDates(
+  before: string | null,
+  status: string,
+  dates: { startedAt: string; finishedAt: string },
+  today = localToday(),
+) {
+  const { startedAt, finishedAt } = dates;
+  if (before === status) return { startedAt, finishedAt };
+  const finished = (finishedStatuses as readonly string[]).includes(status);
+  return {
+    startedAt: startedAt || (status === "PLAYING" ? today : ""),
+    finishedAt: finishedAt || (finished ? today : ""),
+  };
+}
 export const MAX_GAME_DESCRIPTION = 20000;
 export const normalize = (text: string) =>
   text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
@@ -60,6 +92,12 @@ export const ownershipInput = z
     accessStatus: z.enum(accessStatuses).default("ACTIVE"),
     manualTotalOverride: z.number().int().min(0).max(2147483647).nullable().default(null),
     manualExtraSeconds: z.number().int().min(0).max(2147483647).default(0),
+    priceMinor: z.number().int().min(0).max(2147483647).nullable().default(null),
+    currency: z
+      .string()
+      .regex(/^([A-Z]{3})?$/, "币种须为三位大写字母代码")
+      .default(""),
+    acquiredAt: date.default(""),
   })
   .strict();
 export const gameInput = z
@@ -78,6 +116,8 @@ export const gameInput = z
     rating: z.number().int().min(1).max(5).nullable().default(null),
     favorite: z.boolean().default(false),
     memo: text(20000).default(""),
+    startedAt: date.default(""),
+    finishedAt: date.default(""),
   })
   .strict();
 export const releaseInput = ownershipInput.pick({

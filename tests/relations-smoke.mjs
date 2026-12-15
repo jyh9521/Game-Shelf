@@ -8,6 +8,12 @@ import { randomBytes, createHash, scryptSync } from "node:crypto";
 import { createServer } from "node:net";
 import { chromium, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import {
+  addFutureColumns,
+  dropFutureColumns,
+  legacyItem,
+  legacyProfile,
+} from "./future-columns.mjs";
 
 const baseline = process.argv.includes("--baseline");
 const root = process.cwd(),
@@ -54,6 +60,7 @@ function migrate(schema) {
 }
 migrate(resolve(legacySchema, "schema.prisma"));
 const db = new PrismaClient({ datasourceUrl: env.DATABASE_URL });
+await addFutureColumns(db);
 const salt = randomBytes(16).toString("hex"),
   passwordHash = `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
 await db.user.create({ data: { id: "admin", username: "relations-qa", passwordHash } });
@@ -124,11 +131,13 @@ const legacyBackup = {
   releases: await db.release.findMany(),
   editions: [],
   items: (await db.libraryItem.findMany()).map(({ userId, ...item }) => ({
-    ...item,
+    ...legacyItem(item),
     createdAt: item.createdAt.toISOString(),
   })),
   contents: await db.libraryItemContent.findMany(),
-  profiles: (await db.userGameProfile.findMany()).map(({ userId, ...profile }) => profile),
+  profiles: (await db.userGameProfile.findMany()).map(({ userId, ...profile }) =>
+    legacyProfile(profile),
+  ),
 };
 await db.backupImport.create({
   data: { id: hash("admin" + JSON.stringify(stable(legacyBackup))), userId: "admin" },
@@ -152,6 +161,7 @@ async function snapshot() {
   return JSON.stringify(result);
 }
 const before = await snapshot();
+if (!baseline) await dropFutureColumns(db);
 await db.$disconnect();
 if (!baseline) {
   migrate(resolve("prisma/schema.prisma"));
@@ -412,7 +422,7 @@ try {
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(legacyBackup)),
     });
-    await expect(page.locator(".restore-preview")).toContainText("v1 备份将迁移为 v5");
+    await expect(page.locator(".restore-preview")).toContainText("v1 备份将迁移为 v6");
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
     await browser.close();
@@ -483,7 +493,7 @@ try {
     cookie = ownCookie;
     await link(remake.id, original);
     const backup = await call("backup");
-    assert.equal(backup.schema_version, 5);
+    assert.equal(backup.schema_version, 6);
     assert.ok(backup.relationHistory.length > backup.relations.length);
     assert.ok(!/passwordHash|tokenHash|userId/.test(JSON.stringify(backup)));
     writeFileSync(resolve(dir, "demo-backup-v5.json"), JSON.stringify(backup, null, 2));
@@ -527,7 +537,7 @@ try {
     };
     assert.equal((await call("backup/restore", "POST", v1)).games, 1);
     const v3 = await call("backup");
-    assert.equal(v3.schema_version, 5);
+    assert.equal(v3.schema_version, 6);
     assert.deepEqual(v3.relations, []);
     assert.deepEqual(v3.relationHistory, []);
     const {
@@ -540,10 +550,18 @@ try {
       ...rest
     } = v3;
     assert.deepEqual(fieldHistory, []);
-    assert.deepEqual(stable({ ...rest, schema_version: 1 }), stable(v1));
+    assert.deepEqual(
+      stable({
+        ...rest,
+        schema_version: 1,
+        profiles: rest.profiles.map(legacyProfile),
+        items: rest.items.map(legacyItem),
+      }),
+      stable(v1),
+    );
     assert.equal(hash(readFileSync(tokenFile)), hash(token));
     console.log(
-      `MODIFIED PASS HTTP=${checks}; upgrade=legacy-data,session,token-preserved; relations=CRUD,direction,history,cycle-validation; backup=v1-migration,v5-roundtrip,atomic-rejection,idempotency; isolation=pass; UI=desktop,390px,candidate-pagination; external-requests=0; personal-db=untouched`,
+      `MODIFIED PASS HTTP=${checks}; upgrade=legacy-data,session,token-preserved; relations=CRUD,direction,history,cycle-validation; backup=v1-migration,v6-roundtrip,atomic-rejection,idempotency; isolation=pass; UI=desktop,390px,candidate-pagination; external-requests=0; personal-db=untouched`,
     );
   }
   console.log(`QA_ARTIFACTS=${dir}`);

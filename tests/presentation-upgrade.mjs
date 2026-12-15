@@ -31,13 +31,39 @@ export async function checkPresentationUpgrade(file) {
   writeFileSync(path, "");
   migrate(resolve(legacy, "schema.prisma"));
   const old = new PrismaClient({ datasourceUrl: url });
+  // Select 0.1.12 columns only; the current client also knows later additive columns.
+  const columns = (...names) => Object.fromEntries(names.map((n) => [n, true]));
   const snapshot = (client) =>
     Promise.all([
       client.session.findMany(),
       client.steamAccount.findMany(),
       client.steamImportLink.findMany(),
-      client.libraryItem.findMany(),
-      client.userGameProfile.findMany(),
+      client.libraryItem.findMany({
+        select: columns(
+          "id",
+          "userId",
+          "storeId",
+          "mediaType",
+          "acquisitionType",
+          "accessStatus",
+          "sourceTotalSeconds",
+          "manualTotalOverride",
+          "manualExtraSeconds",
+          "createdAt",
+        ),
+      }),
+      client.userGameProfile.findMany({
+        select: columns(
+          "id",
+          "userId",
+          "gameId",
+          "status",
+          "rating",
+          "favorite",
+          "memo",
+          "overridesJson",
+        ),
+      }),
       client.libraryItemContent.findMany(),
     ]);
   const userId = "alpha",
@@ -51,23 +77,12 @@ export async function checkPresentationUpgrade(file) {
     await old.platform.create({ data: { id: "PC", name: "PC" } });
     await old.store.create({ data: { id: "STEAM", name: "Steam" } });
     await old.game.create({ data: { id: gameId, title: "旧收藏", searchText: "旧收藏" } });
-    await old.userGameProfile.create({
-      data: { id: "profile", userId, gameId, rating: 4, memo: "旧版备注" },
-    });
+    // Raw SQL: the current client would also write columns 0.1.12 does not have.
+    await old.$executeRaw`INSERT INTO "UserGameProfile" ("id", "userId", "gameId", "rating", "memo") VALUES ('profile', ${userId}, ${gameId}, 4, '旧版备注')`;
     await old.release.create({ data: { id: "release", gameId, platformId: "PC" } });
-    await old.libraryItem.create({
-      data: {
-        id: "owned",
-        userId,
-        storeId: "STEAM",
-        mediaType: "DIGITAL",
-        acquisitionType: "UNKNOWN",
-        accessStatus: "ACTIVE",
-        sourceTotalSeconds: 60,
-        manualTotalOverride: 0,
-        manualExtraSeconds: 45,
-        contents: { create: { id: "content", releaseId: "release" } },
-      },
+    await old.$executeRaw`INSERT INTO "LibraryItem" ("id", "userId", "storeId", "mediaType", "acquisitionType", "accessStatus", "sourceTotalSeconds", "manualTotalOverride", "manualExtraSeconds", "createdAt") VALUES ('owned', ${userId}, 'STEAM', 'DIGITAL', 'UNKNOWN', 'ACTIVE', 60, 0, 45, ${now.getTime()})`;
+    await old.libraryItemContent.createMany({
+      data: { id: "content", libraryItemId: "owned", releaseId: "release" },
     });
     await old.steamAccount.create({ data: { userId, steamId, verifiedAt: now } });
     await old.steamImportLink.create({
@@ -90,6 +105,20 @@ export async function checkPresentationUpgrade(file) {
         upgraded.steamIgnore.count(),
       ]),
       [0, 0, 0],
+    );
+    assert.deepEqual(
+      await upgraded.libraryItem.findUnique({
+        where: { id: "owned" },
+        select: columns("priceMinor", "currency", "acquiredAt"),
+      }),
+      { priceMinor: null, currency: "", acquiredAt: "" },
+    );
+    assert.deepEqual(
+      await upgraded.userGameProfile.findUnique({
+        where: { id: "profile" },
+        select: columns("startedAt", "finishedAt"),
+      }),
+      { startedAt: "", finishedAt: "" },
     );
     await upgraded.gameCollection.create({ data: { id: "after", name: "升级后", userId } });
   } finally {
