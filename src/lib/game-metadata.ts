@@ -9,7 +9,7 @@ import type { z } from "zod";
 import { db } from "./db";
 import { addOwnership } from "./library";
 import { recordStatusEvent } from "./play-events";
-import { fromStoredScore, toStoredScore } from "./domain";
+import { fromStoredScore, toStoredScore, toHours, toMinutes } from "./domain";
 import { MetadataError } from "./metadata-http";
 import { metadataService } from "./metadata-service";
 import {
@@ -31,12 +31,24 @@ import {
 type Tx = Prisma.TransactionClient;
 type Projection = UserGameMetadata;
 export type PersonalProfile = UserGameProfile & { metadata: Projection | null };
+type HltbInput = {
+  hltbUrl: string;
+  hltbMain: number | null;
+  hltbExtras: number | null;
+  hltbComplete: number | null;
+};
+const hltbData = (i: HltbInput) => ({
+  hltbUrl: i.hltbUrl,
+  hltbMain: toMinutes(i.hltbMain),
+  hltbExtras: toMinutes(i.hltbExtras),
+  hltbComplete: toMinutes(i.hltbComplete),
+});
 type GameRow = Metadata & { id: string; updatedAt: Date; searchText: string };
 
 export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfile) {
   const effective = profile.metadata ?? game;
   const { id, userId, gameId, status, rating, favorite, memo } = profile;
-  const { overridesJson, wishlist, wishPriority } = profile;
+  const { overridesJson, wishlist, wishPriority, hltbUrl } = profile;
   return {
     ...game,
     ...metadataOf(effective),
@@ -55,6 +67,10 @@ export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfi
         memo,
         wishlist,
         wishPriority,
+        hltbUrl,
+        hltbMain: toHours(profile.hltbMain),
+        hltbExtras: toHours(profile.hltbExtras),
+        hltbComplete: toHours(profile.hltbComplete),
         overridesJson: encodeLocks(lockedFields(overridesJson), effective),
       },
     ],
@@ -139,6 +155,7 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
         rating: toStoredScore(rating),
         favorite,
         memo,
+        ...hltbData(input),
         wishlist,
         wishPriority: wishlist ? input.wishPriority : 0,
         overridesJson: encodeLocks(plan.locks, plan.values),
@@ -206,6 +223,7 @@ export async function updateGame(
         rating: toStoredScore(rating),
         favorite,
         memo,
+        ...hltbData(input),
         overridesJson: encodeLocks(plan.locks, plan.values),
         ...(changed || !profile.metadata
           ? { metadata: { upsert: { create: data, update: data } } }

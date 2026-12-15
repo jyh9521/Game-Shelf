@@ -350,7 +350,9 @@ export async function checkPresentation({ api, db, base, cookie, file }) {
     const { collections, steamIgnores, ...v4 } = saved;
     v4.schema_version = 4;
     delete v4.playEvents;
-    v4.profiles = v4.profiles.map(({ wishlist, wishPriority, ...p }) => p);
+    v4.profiles = v4.profiles.map(
+      ({ wishlist, wishPriority, hltbUrl, hltbMain, hltbExtras, hltbComplete, ...p }) => p,
+    );
     v4.items = v4.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i);
     assert.equal((await api("backup/preview", "POST", v4)).migratedFrom, 4);
     await api("backup/restore", "POST", v4);

@@ -120,9 +120,9 @@ export async function checkPresentationUpgrade(file) {
     assert.deepEqual(
       await upgraded.userGameProfile.findUnique({
         where: { id: "profile" },
-        select: columns("wishlist", "wishPriority"),
+        select: columns("wishlist", "wishPriority", "hltbUrl", "hltbMain"),
       }),
-      { wishlist: false, wishPriority: 0 },
+      { wishlist: false, wishPriority: 0, hltbUrl: "", hltbMain: null },
     );
     await upgraded.gameCollection.create({ data: { id: "after", name: "升级后", userId } });
   } finally {

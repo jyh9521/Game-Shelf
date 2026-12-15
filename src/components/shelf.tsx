@@ -35,6 +35,8 @@ import {
   formatPrice,
   parsePrice,
   formatScore,
+  hltbKeys,
+  hltbLabels,
 } from "@/lib/domain";
 import type { Metadata, MetadataField, Selection } from "@/lib/metadata-domain";
 type Catalog = {
@@ -71,6 +73,10 @@ type ContentEditor = {
 type Profile = {
   status: string;
   rating: number | null;
+  hltbUrl: string;
+  hltbMain: number | null;
+  hltbExtras: number | null;
+  hltbComplete: number | null;
   favorite: boolean;
   memo: string;
   wishlist: boolean;
@@ -447,6 +453,13 @@ export default function Shelf() {
         rating: String(f.get("rating") ?? "").trim() === "" ? null : Number(f.get("rating")),
         favorite: f.get("favorite") === "on",
         memo: f.get("memo"),
+        hltbUrl: String(f.get("hltbUrl") ?? "").trim(),
+        ...Object.fromEntries(
+          hltbKeys.map((k) => {
+            const v = String(f.get(k) ?? "").trim();
+            return [k, v === "" ? null : Number(v)];
+          }),
+        ),
       };
       await api(
         typeof editor === "string" ? "games" : `games/${editor.id}`,
@@ -1644,6 +1657,12 @@ export default function Shelf() {
                 <p>
                   {detail.developer || "开发商未填写"} · {detail.genre || "未分类"}
                 </p>
+                <HltbLine
+                  profile={detail.profiles[0]}
+                  played={detail.releases
+                    .flatMap((r) => r.contents.map((c) => effectiveSeconds(c.item)))
+                    .reduce<number | null>((sum, v) => (v === null ? sum : (sum ?? 0) + v), null)}
+                />
               </div>
             </div>
             <p className="preserve">{detail.description || "还没有简介。"}</p>
@@ -1768,5 +1787,27 @@ export default function Shelf() {
         </div>
       )}
     </div>
+  );
+}
+
+function HltbLine({ profile, played }: { profile?: Profile; played: number | null }) {
+  if (!profile) return null;
+  const times = hltbKeys.filter((k) => profile[k] !== null);
+  if (!times.length && !profile.hltbUrl) return null;
+  return (
+    <p className="hltb-line">
+      <span>HLTB</span>
+      {times.map((k) => (
+        <span key={k}>
+          {hltbLabels[k]} {profile[k]!.toFixed(1)} h
+        </span>
+      ))}
+      {played !== null && <span className="hltb-own">我 {(played / 3600).toFixed(1)} h</span>}
+      {profile.hltbUrl && (
+        <a href={profile.hltbUrl} target="_blank" rel="noreferrer">
+          查看 ↗
+        </a>
+      )}
+    </p>
   );
 }

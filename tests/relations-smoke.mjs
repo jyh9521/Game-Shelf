@@ -419,7 +419,7 @@ try {
       .getByRole("button", { name: "关闭", exact: true })
       .click();
     await page.getByRole("button", { name: "备份与恢复" }).click();
-    await page.locator('input[type="file"]').setInputFiles({
+    await page.locator('input[type="file"][accept^=".json"]').setInputFiles({
       name: "legacy-v1.json",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(legacyBackup)),

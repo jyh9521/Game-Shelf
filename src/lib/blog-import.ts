@@ -58,6 +58,10 @@ export interface BlogGame {
   platforms: string[];
   wishlist: boolean;
   events: { kind: PlayEventKind; date: string; note: string }[];
+  hltbUrl: string;
+  hltbMain: number | null;
+  hltbExtras: number | null;
+  hltbComplete: number | null;
   aliases: string[];
 }
 
@@ -110,6 +114,16 @@ export function parseBlogGame(file: string, text: string): BlogGame {
     return [{ kind, date: day(e.date), note: cut(body, 20000) }];
   });
 
+  const hltb = (data.hltb ?? {}) as { url?: unknown; snapshot?: Record<string, unknown> };
+  const snap = hltb.snapshot ?? {};
+  const hrs = (v: unknown) => {
+    const n = Number(v);
+    return v === null || v === undefined || !isFinite(n) || n <= 0 ? null : Math.min(n, 100000);
+  };
+  const hltbUrl = /^https:\/\/(www\.)?howlongtobeat\.com\//.test(str(hltb.url))
+    ? cut(str(hltb.url), 2000)
+    : "";
+
   const original = str(meta.originalName) || str(meta.title);
   return {
     file,
@@ -129,6 +143,10 @@ export function parseBlogGame(file: string, text: string): BlogGame {
     platforms,
     wishlist: !platforms.length && statuses.includes("想玩"),
     events,
+    hltbUrl,
+    hltbMain: hrs(snap.main),
+    hltbExtras: hrs(snap.extras),
+    hltbComplete: hrs(snap.completionist),
     aliases: [title, original, str(meta.localizedName), str(meta.title)].filter(Boolean),
   };
 }
@@ -247,6 +265,10 @@ async function importOne(userId: string, g: BlogGame) {
     rating: g.rating,
     favorite: false,
     memo: g.memo,
+    hltbUrl: g.hltbUrl,
+    hltbMain: g.hltbMain,
+    hltbExtras: g.hltbExtras,
+    hltbComplete: g.hltbComplete,
     candidates: [],
     manualFields: [],
     wishlist: g.wishlist,

@@ -24,6 +24,12 @@ playTime:
   hours: 22
   minutes: 30
 personalRating: 9.125
+hltb:
+  url: https://howlongtobeat.com/game/85276
+  snapshot:
+    main: 16.14
+    extras: 19.23
+    completionist: 25.22
 events:
   - date: 2026-05-31
     title: 开始游戏
@@ -47,6 +53,8 @@ test("blog dossier maps to a game with timeline", () => {
   assert.equal(g.rating, 9.13);
   assert.equal(g.playSeconds, 22 * 3600 + 30 * 60);
   assert.deepEqual(g.platforms, ["PlayStation 5", "Nintendo Switch"]);
+  assert.equal(g.hltbUrl, "https://howlongtobeat.com/game/85276");
+  assert.deepEqual([g.hltbMain, g.hltbExtras, g.hltbComplete], [16.14, 19.23, 25.22]);
   assert.equal(g.wishlist, false);
   assert.deepEqual(g.events, [
     { kind: "START", date: "2026-05-31", note: "" },
@@ -62,6 +70,7 @@ test("want-to-play dossier without platforms becomes a wishlist entry", () => {
   assert.equal(g.description, "文本");
   assert.equal(g.rating, null);
   assert.equal(g.playSeconds, null);
+  assert.equal(g.hltbMain, null);
 });
 
 test("files without front matter or title are rejected", () => {

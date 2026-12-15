@@ -93,6 +93,12 @@ export const score = z
 export const toStoredScore = (v: number | null) => (v === null ? null : Math.round(v * 100));
 export const fromStoredScore = (v: number | null) => (v === null ? null : v / 100);
 export const formatScore = (v: number | null) => (v === null ? "未评分" : v.toFixed(2));
+// Reference play times are edited in hours and stored as whole minutes.
+const hours = z.number().min(0).max(100000).nullable().default(null);
+export const toMinutes = (h: number | null) => (h === null ? null : Math.round(h * 60));
+export const toHours = (m: number | null) => (m === null ? null : Math.round(m / 6) / 10);
+export const hltbKeys = ["hltbMain", "hltbExtras", "hltbComplete"] as const;
+export const hltbLabels = { hltbMain: "主线", hltbExtras: "主线 + 支线", hltbComplete: "完美通关" };
 export const MAX_GAME_DESCRIPTION = 20000;
 export const normalize = (text: string) =>
   text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
@@ -148,6 +154,15 @@ export const gameInput = z
     rating: score.nullable().default(null),
     favorite: z.boolean().default(false),
     memo: text(20000).default(""),
+    hltbUrl: text(2000)
+      .refine(
+        (v) => !v || /^https:\/\/(www\.)?howlongtobeat\.com\//.test(v),
+        "HLTB 链接须为 howlongtobeat.com 地址",
+      )
+      .default(""),
+    hltbMain: hours,
+    hltbExtras: hours,
+    hltbComplete: hours,
   })
   .strict();
 export const releaseInput = ownershipInput.pick({

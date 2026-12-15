@@ -112,6 +112,11 @@ export function demoBackup(origin: string) {
       memo: "",
       wishlist: false,
       wishPriority: 0,
+      // Reference times in minutes, shown beside the user's own play time.
+      hltbUrl: "",
+      hltbMain: g.id === "lantern" ? 360 : null,
+      hltbExtras: g.id === "lantern" ? 540 : null,
+      hltbComplete: g.id === "lantern" ? 840 : null,
       overridesJson: "{}",
     })),
     collections: [

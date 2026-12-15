@@ -106,3 +106,23 @@ test("CSV cells quote separators and neutralise spreadsheet formulas", () => {
   assert.equal(csvCell("-1"), "'-1");
   assert.equal(csvCell("line\nbreak"), '"line\nbreak"');
 });
+
+test("HLTB reference times round-trip through whole minutes", async () => {
+  const { toMinutes, toHours } = await import("../../src/lib/domain");
+  assert.equal(toMinutes(16.14), 968);
+  assert.equal(toHours(968), 16.1);
+  assert.equal(toHours(toMinutes(16.1)), 16.1);
+  assert.equal(toMinutes(null), null);
+  const ok = gameInput.parse({
+    title: "x",
+    hltbUrl: "https://howlongtobeat.com/game/1",
+    hltbMain: 3.5,
+  });
+  assert.equal(ok.hltbMain, 3.5);
+  assert.equal(ok.hltbExtras, null);
+  assert.equal(
+    gameInput.safeParse({ title: "x", hltbUrl: "https://evil.example/x" }).success,
+    false,
+  );
+  assert.equal(gameInput.safeParse({ title: "x", hltbMain: -1 }).success, false);
+});

@@ -29,7 +29,9 @@ const legacyShape = () => {
   const { playEvents, ...b } = sample();
   return {
     ...b,
-    profiles: b.profiles.map(({ wishlist, wishPriority, ...p }) => p),
+    profiles: b.profiles.map(
+      ({ wishlist, wishPriority, hltbUrl, hltbMain, hltbExtras, hltbComplete, ...p }) => p,
+    ),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
 };
@@ -58,6 +60,10 @@ test("v6 keeps play events and prices; v5 gains empty values and rejects them", 
   const b = sample();
   validateReferences(b);
   assert.equal(b.schema_version, 6);
+  assert.deepEqual(
+    b.profiles.filter((p) => p.hltbMain !== null).map((p) => [p.gameId, p.hltbMain]),
+    [["lantern", 360]],
+  );
   assert.ok(b.items.some((i) => i.priceMinor === 6800 && i.currency === "CNY"));
   assert.deepEqual(
     b.playEvents.map((e) => e.kind),

@@ -170,6 +170,7 @@ const backupV5 = backupV4
 const playEventRecord = playEventInput
   .extend({ id, gameId: id, note: z.string().max(20000), createdAt: timestamp })
   .strict();
+const minutes = z.number().int().min(0).max(6000000).nullable().default(null);
 const backupV6 = backupV5
   .extend({
     schema_version: z.literal(6),
@@ -180,6 +181,10 @@ const backupV6 = backupV5
             rating: score.nullable(),
             wishlist: z.boolean(),
             wishPriority: z.number().int().min(0).max(3),
+            hltbUrl: z.string().max(2000).default(""),
+            hltbMain: minutes,
+            hltbExtras: minutes,
+            hltbComplete: minutes,
           })
           .strict(),
       )
@@ -239,6 +244,10 @@ export const backupSchema = z
     profiles: b.profiles.map((p) => ({
       wishlist: false,
       wishPriority: 0,
+      hltbUrl: "",
+      hltbMain: null as number | null,
+      hltbExtras: null as number | null,
+      hltbComplete: null as number | null,
       ...p,
       rating: b.schema_version < 6 && p.rating !== null ? p.rating * 2 : p.rating,
     })),
@@ -483,6 +492,10 @@ export async function restoreBackup(b: Backup, userId: string) {
       (p) =>
         !p.wishlist &&
         !p.wishPriority &&
+        !p.hltbUrl &&
+        p.hltbMain === null &&
+        p.hltbExtras === null &&
+        p.hltbComplete === null &&
         (p.rating === null || (p.rating >= 2 && Number.isInteger(p.rating / 2))),
     ) &&
     b.items.every((i) => i.priceMinor === null && !i.currency && !i.acquiredAt);
@@ -490,10 +503,12 @@ export async function restoreBackup(b: Backup, userId: string) {
   const v5 = {
     ...withoutEvents,
     schema_version: 5,
-    profiles: b.profiles.map(({ wishlist, wishPriority, ...p }) => ({
-      ...p,
-      rating: p.rating === null ? null : p.rating / 2,
-    })),
+    profiles: b.profiles.map(
+      ({ wishlist, wishPriority, hltbUrl, hltbMain, hltbExtras, hltbComplete, ...p }) => ({
+        ...p,
+        rating: p.rating === null ? null : p.rating / 2,
+      }),
+    ),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
   if (fitsV5)

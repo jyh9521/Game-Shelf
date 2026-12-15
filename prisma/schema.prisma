@@ -8,147 +8,159 @@ datasource db {
 }
 
 model User {
-  id           String @id
-  username     String @unique
-  passwordHash String
-  sessions     Session[]
-  items        LibraryItem[]
-  profiles     UserGameProfile[]
-  imports      BackupImport[]
-  gameRelations GameRelation[]
-  relationEvents GameRelationEvent[]
-  steamAccount SteamAccount?
+  id                String               @id
+  username          String               @unique
+  passwordHash      String
+  sessions          Session[]
+  items             LibraryItem[]
+  profiles          UserGameProfile[]
+  imports           BackupImport[]
+  gameRelations     GameRelation[]
+  relationEvents    GameRelationEvent[]
+  steamAccount      SteamAccount?
   steamAuthAttempts SteamAuthAttempt[]
-  steamPreviews SteamImportPreview[]
-  steamIgnores SteamIgnore[]
-  steamBatches SteamBatch[]
-  collections GameCollection[]
+  steamPreviews     SteamImportPreview[]
+  steamIgnores      SteamIgnore[]
+  steamBatches      SteamBatch[]
+  collections       GameCollection[]
 }
 
 model Session {
-  tokenHash String @id
-  userId String
+  tokenHash String   @id
+  userId    String
   expiresAt DateTime
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([expiresAt])
 }
 
 model LoginAttempt {
-  key String @id
-  failures Int @default(0)
+  key         String   @id
+  failures    Int      @default(0)
   windowStart DateTime
 }
 
 model Platform {
-  id String @id
-  name String @unique
+  id       String    @id
+  name     String    @unique
   releases Release[]
 }
 
 model Store {
-  id String @id
-  name String @unique
+  id    String        @id
+  name  String        @unique
   items LibraryItem[]
 }
 
 model Game {
-  id String @id
-  title String
-  originalTitle String @default("")
-  localizedTitle String @default("")
-  searchText String
-  description String @default("")
-  developer String @default("")
-  publisher String @default("")
-  genre String @default("")
-  coverUrl String @default("")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  releases Release[]
-  profiles UserGameProfile[]
-  relationsFrom GameRelation[] @relation("RelationSource")
-  relationsTo GameRelation[] @relation("RelationTarget")
-  eventsFrom GameRelationEvent[] @relation("EventSource")
-  eventsTo GameRelationEvent[] @relation("EventTarget")
+  id             String              @id
+  title          String
+  originalTitle  String              @default("")
+  localizedTitle String              @default("")
+  searchText     String
+  description    String              @default("")
+  developer      String              @default("")
+  publisher      String              @default("")
+  genre          String              @default("")
+  coverUrl       String              @default("")
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  releases       Release[]
+  profiles       UserGameProfile[]
+  relationsFrom  GameRelation[]      @relation("RelationSource")
+  relationsTo    GameRelation[]      @relation("RelationTarget")
+  eventsFrom     GameRelationEvent[] @relation("EventSource")
+  eventsTo       GameRelationEvent[] @relation("EventTarget")
+
   @@index([title])
   @@index([createdAt])
 }
 
 model Release {
-  id String @id
-  gameId String
-  platformId String
-  region String @default("")
-  releaseDate String @default("")
-  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  platform Platform @relation(fields: [platformId], references: [id])
-  editions Edition[]
-  contents LibraryItemContent[]
-  @@index([gameId, platformId])
+  id          String               @id
+  gameId      String
+  platformId  String
+  region      String               @default("")
+  releaseDate String               @default("")
+  game        Game                 @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  platform    Platform             @relation(fields: [platformId], references: [id])
+  editions    Edition[]
+  contents    LibraryItemContent[]
+
   @@unique([gameId, platformId, region, releaseDate])
+  @@index([gameId, platformId])
 }
 
 model Edition {
-  id String @id
+  id        String               @id
   releaseId String
-  name String
-  release Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
-  contents LibraryItemContent[]
+  name      String
+  release   Release              @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  contents  LibraryItemContent[]
+
   @@unique([releaseId, name])
 }
 
 model LibraryItem {
-  id String @id
-  userId String
-  storeId String?
-  mediaType String
-  acquisitionType String
-  accessStatus String
-  sourceTotalSeconds Int?
+  id                  String               @id
+  userId              String
+  storeId             String?
+  mediaType           String
+  acquisitionType     String
+  accessStatus        String
+  sourceTotalSeconds  Int?
   manualTotalOverride Int?
-  manualExtraSeconds Int @default(0)
+  manualExtraSeconds  Int                  @default(0)
   // Paid amount in the currency's minor unit; null means unknown.
-  priceMinor Int?
-  currency String @default("")
-  acquiredAt String @default("")
-  createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
-  store Store? @relation(fields: [storeId], references: [id])
-  contents LibraryItemContent[]
-  steamLinks SteamImportLink[]
+  priceMinor          Int?
+  currency            String               @default("")
+  acquiredAt          String               @default("")
+  createdAt           DateTime             @default(now())
+  user                User                 @relation(fields: [userId], references: [id])
+  store               Store?               @relation(fields: [storeId], references: [id])
+  contents            LibraryItemContent[]
+  steamLinks          SteamImportLink[]
+
   @@index([userId, createdAt])
 }
 
 model LibraryItemContent {
-  id String @id
+  id            String      @id
   libraryItemId String
-  releaseId String
-  editionId String?
-  item LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
-  release Release @relation(fields: [releaseId], references: [id])
-  edition Edition? @relation(fields: [editionId], references: [id])
+  releaseId     String
+  editionId     String?
+  item          LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
+  release       Release     @relation(fields: [releaseId], references: [id])
+  edition       Edition?    @relation(fields: [editionId], references: [id])
+
   @@unique([libraryItemId, releaseId])
 }
 
 model UserGameProfile {
-  id String @id
-  userId String
-  gameId String
-  status String @default("UNPLAYED")
+  id                String             @id
+  userId            String
+  gameId            String
+  status            String             @default("UNPLAYED")
   // Personal score 0-10 in hundredths (812 = 8.12).
-  rating Int?
-  favorite Boolean @default(false)
-  memo String @default("")
+  rating            Int?
+  favorite          Boolean            @default(false)
+  memo              String             @default("")
   // Wishlist entries have no owned copy yet; adding one moves them into the library.
-  wishlist Boolean @default(false)
-  wishPriority Int @default(0)
-  overridesJson String @default("{}")
-  user User @relation(fields: [userId], references: [id])
-  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  metadata UserGameMetadata?
-  steamLinks SteamImportLink[]
+  wishlist          Boolean            @default(false)
+  wishPriority      Int                @default(0)
+  // HowLongToBeat reference times in minutes, entered by the user or imported.
+  hltbUrl           String             @default("")
+  hltbMain          Int?
+  hltbExtras        Int?
+  hltbComplete      Int?
+  overridesJson     String             @default("{}")
+  user              User               @relation(fields: [userId], references: [id])
+  game              Game               @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  metadata          UserGameMetadata?
+  steamLinks        SteamImportLink[]
   collectionMembers CollectionMember[]
-  playEvents PlayEvent[]
+  playEvents        PlayEvent[]
+
   @@unique([userId, gameId])
   @@index([userId, status])
   @@index([userId, wishlist])
@@ -157,82 +169,86 @@ model UserGameProfile {
 // Effective values are indexed per user; the shared Game row is not edited
 // when a user accepts a candidate or changes a personal value.
 model UserGameMetadata {
-  profileId String @id
-  title String
-  originalTitle String
+  profileId      String                @id
+  title          String
+  originalTitle  String
   localizedTitle String
-  developer String
-  publisher String
-  genre String
-  description String
-  coverUrl String
-  searchText String
-  updatedAt DateTime
-  revision Int @default(0)
-  rawgAttributed Boolean @default(false)
-  profile UserGameProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  history ProfileFieldHistory[]
+  developer      String
+  publisher      String
+  genre          String
+  description    String
+  coverUrl       String
+  searchText     String
+  updatedAt      DateTime
+  revision       Int                   @default(0)
+  rawgAttributed Boolean               @default(false)
+  profile        UserGameProfile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  history        ProfileFieldHistory[]
+
   @@index([genre])
   @@index([title])
   @@index([updatedAt])
 }
 
 model ProfileFieldHistory {
-  id String @id
-  profileId String
-  field String
-  revision Int
-  action String
+  id            String           @id
+  profileId     String
+  field         String
+  revision      Int
+  action        String
   previousValue String?
-  value String
-  locked Boolean
-  sourceJson String?
-  createdAt DateTime
-  metadata UserGameMetadata @relation(fields: [profileId], references: [profileId], onDelete: Cascade)
+  value         String
+  locked        Boolean
+  sourceJson    String?
+  createdAt     DateTime
+  metadata      UserGameMetadata @relation(fields: [profileId], references: [profileId], onDelete: Cascade)
+
   @@unique([profileId, field, revision])
   @@index([profileId, revision])
 }
 
 model BackupImport {
-  id String @id
-  userId String
+  id         String   @id
+  userId     String
   importedAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
 }
 
 // Manual relationship judgments belong to the user, not shared Game metadata.
 model GameRelation {
-  id String @id
-  userId String
+  id           String   @id
+  userId       String
   sourceGameId String
   targetGameId String
-  type String
-  note String
-  revision Int
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  source Game @relation("RelationSource", fields: [sourceGameId], references: [id], onDelete: Cascade)
-  target Game @relation("RelationTarget", fields: [targetGameId], references: [id], onDelete: Cascade)
+  type         String
+  note         String
+  revision     Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source       Game     @relation("RelationSource", fields: [sourceGameId], references: [id], onDelete: Cascade)
+  target       Game     @relation("RelationTarget", fields: [targetGameId], references: [id], onDelete: Cascade)
+
   @@unique([userId, sourceGameId, targetGameId])
   @@index([userId, targetGameId])
 }
 
 // No FK to GameRelation: removing a link must retain its judgment history.
 model GameRelationEvent {
-  id String @id
-  userId String
-  relationId String
+  id           String   @id
+  userId       String
+  relationId   String
   sourceGameId String
   targetGameId String
-  action String
-  type String
-  note String
-  revision Int
-  createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  source Game @relation("EventSource", fields: [sourceGameId], references: [id], onDelete: Cascade)
-  target Game @relation("EventTarget", fields: [targetGameId], references: [id], onDelete: Cascade)
+  action       String
+  type         String
+  note         String
+  revision     Int
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source       Game     @relation("EventSource", fields: [sourceGameId], references: [id], onDelete: Cascade)
+  target       Game     @relation("EventTarget", fields: [targetGameId], references: [id], onDelete: Cascade)
+
   @@unique([userId, relationId, revision])
   @@index([userId, sourceGameId, createdAt])
   @@index([userId, targetGameId, createdAt])
@@ -240,101 +256,112 @@ model GameRelationEvent {
 
 // Authentication is not portable backup data. Reverify after JSON restore.
 model SteamAccount {
-  userId String @id
-  steamId String
+  userId     String   @id
+  steamId    String
   verifiedAt DateTime
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
 model SteamAuthAttempt {
-  stateHash String @id
-  userId String
+  stateHash   String   @id
+  userId      String
   sessionHash String
-  returnTo String
-  expiresAt DateTime
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  returnTo    String
+  expiresAt   DateTime
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([expiresAt])
 }
+
 model SteamImportPreview {
-  tokenHash String @id
-  userId String
-  steamId String
+  tokenHash   String   @id
+  userId      String
+  steamId     String
   payloadJson String
-  expiresAt DateTime
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([expiresAt])
 }
+
 model SteamImportLink {
-  id String @id
-  userId String
-  steamId String
-  appid BigInt
-  gameId String
+  id            String          @id
+  userId        String
+  steamId       String
+  appid         BigInt
+  gameId        String
   libraryItemId String
-  createdAt DateTime @default(now())
-  profile UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
-  item LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now())
+  profile       UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
+  item          LibraryItem     @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
+
   @@unique([userId, steamId, appid])
   @@index([libraryItemId])
 }
 
 // Survives removal of the ownership and disconnection of the Steam account.
 model SteamIgnore {
-  id String @id
-  userId String
-  steamId String
-  appid BigInt
-  title String
+  id        String   @id
+  userId    String
+  steamId   String
+  appid     BigInt
+  title     String
   createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([userId, steamId, appid])
 }
 
 model SteamBatch {
-  id String @id
-  userId String
-  steamId String
-  kind String
-  succeeded Boolean
-  startedAt DateTime
+  id         String   @id
+  userId     String
+  steamId    String
+  kind       String
+  succeeded  Boolean
+  startedAt  DateTime
   finishedAt DateTime
-  itemsJson String
-  error String
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemsJson  String
+  error      String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, finishedAt])
 }
 
 model GameCollection {
-  id String @id
-  userId String
-  name String
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id      String             @id
+  userId  String
+  name    String
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   members CollectionMember[]
+
   @@unique([userId, id])
   @@unique([userId, name])
 }
 
 model CollectionMember {
-  userId String
+  userId       String
   collectionId String
-  gameId String
-  collection GameCollection @relation(fields: [userId, collectionId], references: [userId, id], onDelete: Cascade)
-  profile UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
+  gameId       String
+  collection   GameCollection  @relation(fields: [userId, collectionId], references: [userId, id], onDelete: Cascade)
+  profile      UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
+
   @@id([userId, collectionId, gameId])
   @@index([userId, gameId])
 }
 
 // Dated play history per personal profile: several starts and clears per work are allowed.
 model PlayEvent {
-  id String @id
-  userId String
-  gameId String
-  date String
-  kind String
-  note String @default("")
-  createdAt DateTime @default(now())
-  profile UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
+  id        String          @id
+  userId    String
+  gameId    String
+  date      String
+  kind      String
+  note      String          @default("")
+  createdAt DateTime        @default(now())
+  profile   UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
+
   @@index([userId, date])
   @@index([userId, gameId])
 }

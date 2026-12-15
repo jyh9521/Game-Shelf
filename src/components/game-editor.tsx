@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { MAX_GAME_DESCRIPTION, statuses, statusLabels } from "@/lib/domain";
+import { MAX_GAME_DESCRIPTION, hltbKeys, hltbLabels, statuses, statusLabels } from "@/lib/domain";
 import {
   fieldLabels,
   lockedFields,
@@ -18,6 +18,10 @@ import { DescriptionTranslation } from "./description-translation";
 type EditorProfile = {
   status: string;
   rating: number | null;
+  hltbUrl: string;
+  hltbMain: number | null;
+  hltbExtras: number | null;
+  hltbComplete: number | null;
   favorite: boolean;
   memo: string;
   overridesJson: string;
@@ -204,6 +208,31 @@ export function GameEditor({
                 defaultValue={personal?.rating ?? ""}
               />
             </label>
+            <fieldset className="wide hltb-fields">
+              <legend>HowLongToBeat 参考时长（小时）</legend>
+              {hltbKeys.map((k) => (
+                <label key={k}>
+                  {hltbLabels[k]}
+                  <input
+                    name={k}
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    inputMode="decimal"
+                    defaultValue={personal?.[k] ?? ""}
+                  />
+                </label>
+              ))}
+              <label className="hltb-url">
+                HLTB 页面
+                <input
+                  name="hltbUrl"
+                  type="url"
+                  placeholder="https://howlongtobeat.com/game/…"
+                  defaultValue={personal?.hltbUrl ?? ""}
+                />
+              </label>
+            </fieldset>
             <label className="wide">
               简介
               <textarea

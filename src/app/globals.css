@@ -2234,3 +2234,43 @@ button.selected:hover {
     grid-column: 1 / -1;
   }
 }
+.hltb-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.hltb-line > span:first-child {
+  font-weight: 700;
+  color: #7b883c;
+}
+.hltb-line .hltb-own {
+  color: inherit;
+  font-weight: 600;
+}
+.hltb-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  border: 1px solid #e3e7d4;
+  border-radius: 9px;
+  padding: 12px 14px 14px;
+  margin: 0;
+}
+.hltb-fields legend {
+  padding: 0 6px;
+  font-size: 13px;
+}
+.hltb-fields .hltb-url {
+  grid-column: 1 / -1;
+}
+@media (max-width: 700px) {
+  .hltb-fields {
+    grid-template-columns: 1fr;
+  }
+}
+.hltb-line a {
+  color: #7b883c;
+  text-decoration: none;
+}
