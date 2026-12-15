@@ -12,6 +12,8 @@ import { GameRelations } from "./game-relations";
 import { GameEditor } from "./game-editor";
 import { PlayJournalView } from "./play-journal";
 import { BatchBar } from "./batch-bar";
+import { WishlistView } from "./wishlist";
+import { wishPriorityLabels } from "@/lib/wishlist-labels";
 import { FieldHistory } from "./field-history";
 import { SourceLink } from "./metadata-lookup";
 import { PlatformManager, type PlatformEntry } from "./platform-manager";
@@ -51,6 +53,7 @@ const viewLabels = {
   overview: "收藏总览",
   picker: "下一款玩什么",
   journal: "游玩历程",
+  wishlist: "愿望单",
   platforms: "平台管理",
   backup: "备份与恢复",
   steam: "Steam 预览",
@@ -69,6 +72,8 @@ type Profile = {
   memo: string;
   startedAt: string;
   finishedAt: string;
+  wishlist: boolean;
+  wishPriority: number;
   overridesJson: string;
 };
 type Item = {
@@ -303,7 +308,7 @@ export default function Shelf() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [editor, setEditor] = useState<Game | "new" | null>(null);
+  const [editor, setEditor] = useState<Game | "new" | "wish" | null>(null);
   const [detail, setDetail] = useState<Game | null>(null);
   const [itemEditor, setItemEditor] = useState<Item | null>(null);
   const [contentEditor, setContentEditor] = useState<ContentEditor | null>(null);
@@ -445,15 +450,17 @@ export default function Shelf() {
         finishedAt: String(f.get("finishedAt") ?? "").trim(),
       };
       await api(
-        editor === "new" ? "games" : `games/${editor.id}`,
-        editor === "new" ? "POST" : "PUT",
+        typeof editor === "string" ? "games" : `games/${editor.id}`,
+        typeof editor === "string" ? "POST" : "PUT",
         {
           ...data,
           candidates,
           manualFields,
-          ...(editor === "new"
-            ? { ownership: ownershipFrom(f) }
-            : { revision: editor.metadataRevision }),
+          ...(editor === "wish"
+            ? { wishlist: true, wishPriority: Number(f.get("wishPriority")) }
+            : editor === "new"
+              ? { ownership: ownershipFrom(f) }
+              : { revision: editor.metadataRevision }),
         },
       );
       setEditor(null);
@@ -733,6 +740,12 @@ export default function Shelf() {
             onClick={() => switchView("journal")}
           >
             <span aria-hidden="true">✓</span>游玩历程
+          </button>
+          <button
+            className={view === "wishlist" ? "active" : ""}
+            onClick={() => switchView("wishlist")}
+          >
+            <span aria-hidden="true">☆</span>愿望单
           </button>
           <button
             className={view === "platforms" ? "active" : ""}
@@ -1179,6 +1192,14 @@ export default function Shelf() {
             }}
           />
         )}
+        {view === "wishlist" && (
+          <WishlistView
+            revision={libraryRevision}
+            onAdd={() => setEditor("wish")}
+            onOpen={(id) => void run(async () => setDetail(await api<Game>("games/" + id)))}
+            onChanged={() => reload(true)}
+          />
+        )}
         {view === "journal" && (
           <PlayJournalView
             revision={libraryRevision}
@@ -1556,9 +1577,27 @@ export default function Shelf() {
       )}
       {editor && (
         <GameEditor
-          key={editor === "new" ? "new" : editor.id}
-          game={editor === "new" ? null : editor}
-          ownership={<OwnershipFields catalog={catalog} />}
+          key={typeof editor === "string" ? editor : editor.id}
+          game={typeof editor === "string" ? null : editor}
+          wish={editor === "wish"}
+          ownership={
+            editor === "wish" ? (
+              <div className="form-grid">
+                <label>
+                  优先级
+                  <select name="wishPriority" defaultValue="2">
+                    {[1, 2, 3].map((n) => (
+                      <option key={n} value={n}>
+                        {wishPriorityLabels[n]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : (
+              <OwnershipFields catalog={catalog} />
+            )
+          }
           translationConfigured={catalog.descriptionTranslation?.configured ?? null}
           error={error}
           busy={busy}
@@ -1587,6 +1626,11 @@ export default function Shelf() {
                 <h1>{detail.localizedTitle || detail.title}</h1>
                 <p>{detail.originalTitle || detail.title}</p>
                 <span className="pill">{labels[detail.profiles[0]?.status]}</span>
+                {detail.profiles[0]?.wishlist && (
+                  <span className="pill wish-pill">
+                    愿望单 · {wishPriorityLabels[detail.profiles[0].wishPriority] ?? "想要"}
+                  </span>
+                )}
                 <p className="rating">
                   {detail.profiles[0]?.rating ? "★".repeat(detail.profiles[0].rating) : "未评分"}
                 </p>
@@ -1603,7 +1647,7 @@ export default function Shelf() {
               </div>
             </div>
             <p className="preserve">{detail.description || "还没有简介。"}</p>
-            <h3>我拥有的版本</h3>
+            <h3>{detail.profiles[0]?.wishlist ? "还没有拥有版本" : "我拥有的版本"}</h3>
             {detail.releases.flatMap((r) =>
               r.contents.map((c) => (
                 <div className="owned-row" key={c.id}>
@@ -1649,8 +1693,12 @@ export default function Shelf() {
                 </div>
               )),
             )}
-            <details className="add-version">
-              <summary>＋ 登记另一个拥有版本</summary>
+            <details className="add-version" open={detail.profiles[0]?.wishlist || undefined}>
+              <summary>
+                {detail.profiles[0]?.wishlist
+                  ? "＋ 已经买到了？登记拥有版本后移入游戏库"
+                  : "＋ 登记另一个拥有版本"}
+              </summary>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

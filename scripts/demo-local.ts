@@ -184,7 +184,9 @@ async function main() {
           passwordHash: await hashPassword(login.password),
         },
       });
-    if (!restore) await restoreBackup(backupSchema.parse(demoBackup(base)), "admin");
+    // Seed once per database; later sample changes must not block an existing rehearsal library.
+    if (!restore && !(await db.backupImport.count()))
+      await restoreBackup(backupSchema.parse(demoBackup(base)), "admin");
   } finally {
     await db.$disconnect();
   }

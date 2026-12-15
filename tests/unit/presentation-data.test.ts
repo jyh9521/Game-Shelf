@@ -8,6 +8,7 @@ import { PrismaClient } from "@prisma/client";
 import { backupSchema, validateReferences } from "../../src/lib/backup";
 import { formatApiError } from "../../src/lib/client-api";
 import { batchInput } from "../../src/lib/batch";
+import { createGameInput } from "../../src/lib/metadata-domain";
 import { demoBackup, demoGames } from "../../src/lib/demo-collection";
 import { upstreamError } from "../../src/lib/metadata-http";
 
@@ -28,7 +29,7 @@ const legacyShape = () => {
   const b = sample();
   return {
     ...b,
-    profiles: b.profiles.map(({ startedAt, finishedAt, ...p }) => p),
+    profiles: b.profiles.map(({ startedAt, finishedAt, wishlist, wishPriority, ...p }) => p),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
 };
@@ -205,5 +206,18 @@ test("batch input needs one action and a complete collection change", () => {
   assert.ok(batchInput.safeParse({ gameIds, status: "CLEARED" }).success);
   assert.ok(
     batchInput.safeParse({ gameIds, collectionId: "weekend", inCollection: false }).success,
+  );
+});
+
+test("a wishlist entry needs no ownership; other new works still do", () => {
+  assert.ok(createGameInput.safeParse({ title: "想玩", wishlist: true }).success);
+  assert.equal(createGameInput.safeParse({ title: "缺少拥有版本" }).success, false);
+  const b = sample();
+  const wish = { ...b, profiles: [{ ...b.profiles[0], wishlist: true, wishPriority: 1 }] };
+  assert.equal(backupSchema.parse(wish).profiles[0].wishlist, true);
+  assert.equal(
+    backupSchema.safeParse({ ...wish, profiles: [{ ...wish.profiles[0], wishPriority: 9 }] })
+      .success,
+    false,
   );
 });

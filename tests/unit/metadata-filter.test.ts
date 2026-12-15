@@ -52,7 +52,13 @@ test("年份与平台及拥有条件绑定同一发行和条目，不跨版本�
       },
     },
   });
-  assert.deepEqual(profile, { userId: "owner", status: "CLEARED", favorite: true, rating: 5 });
+  assert.deepEqual(profile, {
+    userId: "owner",
+    wishlist: false,
+    status: "CLEARED",
+    favorite: true,
+    rating: 5,
+  });
   assert.equal(q.page, 2);
   assert.deepEqual(q.orderBy, [{ metadata: { title: "asc" } }, { gameId: "asc" }]);
 });

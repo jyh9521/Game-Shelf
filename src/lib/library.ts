@@ -83,6 +83,11 @@ export async function addOwnership(
   if (input.storeId && !(await tx.store.findUnique({ where: { id: input.storeId } })))
     throw new Error("商店不存在");
   const { release, edition } = await resolveRelease(tx, gameId, input);
+  // Owning a copy fulfils a wishlist entry.
+  await tx.userGameProfile.updateMany({
+    where: { userId, gameId, wishlist: true },
+    data: { wishlist: false, wishPriority: 0 },
+  });
   return tx.libraryItem.create({
     data: {
       id: randomUUID(),

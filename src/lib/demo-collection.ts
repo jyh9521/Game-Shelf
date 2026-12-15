@@ -112,6 +112,8 @@ export function demoBackup(origin: string) {
       memo: "",
       startedAt: "",
       finishedAt: "",
+      wishlist: false,
+      wishPriority: 0,
       overridesJson: "{}",
     })),
     collections: [

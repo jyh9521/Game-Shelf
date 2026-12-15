@@ -140,6 +140,9 @@ model UserGameProfile {
   memo String @default("")
   startedAt String @default("")
   finishedAt String @default("")
+  // Wishlist entries have no owned copy yet; adding one moves them into the library.
+  wishlist Boolean @default(false)
+  wishPriority Int @default(0)
   overridesJson String @default("{}")
   user User @relation(fields: [userId], references: [id])
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
@@ -148,6 +151,7 @@ model UserGameProfile {
   collectionMembers CollectionMember[]
   @@unique([userId, gameId])
   @@index([userId, status])
+  @@index([userId, wishlist])
 }
 
 // Effective values are indexed per user; the shared Game row is not edited

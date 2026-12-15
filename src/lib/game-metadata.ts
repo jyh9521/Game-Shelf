@@ -35,7 +35,7 @@ type GameRow = Metadata & { id: string; updatedAt: Date; searchText: string };
 export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfile) {
   const effective = profile.metadata ?? game;
   const { id, userId, gameId, status, rating, favorite, memo, startedAt, finishedAt } = profile;
-  const { overridesJson } = profile;
+  const { overridesJson, wishlist, wishPriority } = profile;
   return {
     ...game,
     ...metadataOf(effective),
@@ -54,6 +54,8 @@ export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfi
         memo,
         startedAt,
         finishedAt,
+        wishlist,
+        wishPriority,
         overridesJson: encodeLocks(lockedFields(overridesJson), effective),
       },
     ],
@@ -115,7 +117,7 @@ function projection(values: Metadata, updatedAt: Date, revision: number, rawgAtt
 export async function createGame(userId: string, input: z.infer<typeof createGameInput>) {
   const selected = metadataService().resolve(userId, input.candidates);
   const plan = planMetadataSave(input, null, new Set(), {}, selected, input.manualFields);
-  const { status, rating, favorite, memo, ownership } = input;
+  const { status, rating, favorite, memo, ownership, wishlist } = input;
   const dates = playDates(null, status, input);
   return db.$transaction(async (tx) => {
     const id = randomUUID(),
@@ -140,6 +142,8 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
         favorite,
         memo,
         ...dates,
+        wishlist,
+        wishPriority: wishlist ? input.wishPriority : 0,
         overridesJson: encodeLocks(plan.locks, plan.values),
         metadata: {
           create: projection(
@@ -160,7 +164,7 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
         ),
       ),
     });
-    await addOwnership(tx, userId, id, ownership);
+    if (ownership) await addOwnership(tx, userId, id, ownership);
     return effectiveGame(game, profile);
   });
 }

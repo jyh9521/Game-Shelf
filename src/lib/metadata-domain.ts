@@ -80,7 +80,18 @@ const selectionInput = {
   candidates: z.array(chosen).max(metadataFields.length).default([]),
   manualFields: z.array(field).max(metadataFields.length).default([]),
 };
-export const createGameInput = createInput.extend(selectionInput);
+export const wishPriority = z.number().int().min(1).max(3);
+export const createGameInput = createInput
+  .extend({
+    ...selectionInput,
+    ownership: createInput.shape.ownership.optional(),
+    wishlist: z.boolean().default(false),
+    wishPriority: wishPriority.default(2),
+  })
+  .refine((v) => v.wishlist || v.ownership, {
+    path: ["ownership"],
+    message: "请登记拥有版本，或加入愿望单。",
+  });
 export const updateGameInput = gameInput.extend({
   ...selectionInput,
   revision: revision.optional(),

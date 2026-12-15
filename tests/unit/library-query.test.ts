@@ -28,7 +28,12 @@ test("拥有条件绑定同一个条目，筛选保留用户隔离", () => {
       },
     },
   });
-  assert.deepEqual(profile, { userId: "owner", status: "PLAYING", favorite: true });
+  assert.deepEqual(profile, {
+    userId: "owner",
+    wishlist: false,
+    status: "PLAYING",
+    favorite: true,
+  });
 });
 test("排序稳定，非法分页回到第一页，非法筛选被拒绝", () => {
   for (const sort of librarySorts)

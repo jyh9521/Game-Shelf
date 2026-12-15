@@ -38,10 +38,12 @@ export function GameEditor({
   error,
   busy,
   translationConfigured,
+  wish = false,
   onClose,
   onSave,
 }: {
   game: EditorGame | null;
+  wish?: boolean;
   ownership: ReactNode;
   error: string;
   busy: boolean;
@@ -108,7 +110,7 @@ export function GameEditor({
         <header>
           <div>
             <span className="eyebrow">BUILD YOUR ARCHIVE</span>
-            <h2>{game ? "编辑作品资料" : "登记一款游戏"}</h2>
+            <h2>{game ? "编辑作品资料" : wish ? "加入愿望单" : "登记一款游戏"}</h2>
           </div>
           <button type="button" aria-label="关闭" disabled={busy} onClick={onClose}>
             ×
@@ -249,7 +251,7 @@ export function GameEditor({
           </div>
           {!game && (
             <>
-              <h3>我拥有的版本</h3>
+              <h3>{wish ? "想要的程度" : "我拥有的版本"}</h3>
               {ownership}
             </>
           )}

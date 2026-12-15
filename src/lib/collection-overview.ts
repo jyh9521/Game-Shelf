@@ -38,7 +38,7 @@ export async function collectionOverview(userId: string) {
     }),
     states: await tx.userGameProfile.groupBy({
       by: ["status"],
-      where: { userId },
+      where: { userId, wishlist: false },
       _count: { _all: true },
     }),
   }));

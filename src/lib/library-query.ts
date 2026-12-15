@@ -84,6 +84,7 @@ export function buildLibraryQuery(params: URLSearchParams, userId: string) {
   const genre = data.unclassified === "true" ? "" : data.genre;
   const where: Prisma.UserGameProfileWhereInput = {
     userId,
+    wishlist: false,
     ...(data.status ? { status: data.status } : {}),
     ...(data.favorite === "true" ? { favorite: true } : {}),
     ...(data.rating ? { rating: data.rating === "unrated" ? null : Number(data.rating) } : {}),

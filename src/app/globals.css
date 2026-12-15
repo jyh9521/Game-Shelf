@@ -2070,3 +2070,48 @@ button.selected:hover {
 .csv-link:hover {
   background: #f1f4e9;
 }
+.wish-list h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.wish-list > div + div {
+  margin-top: 24px;
+}
+.wish-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.wish-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.wish-open strong {
+  display: block;
+  font-size: 14px;
+}
+.wish-open small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wish-pill {
+  margin-left: 6px;
+  background: #fdf3c4;
+}
+@media (max-width: 700px) {
+  .wish-row {
+    flex-wrap: wrap;
+  }
+  .wish-open {
+    flex-basis: 100%;
+  }
+}

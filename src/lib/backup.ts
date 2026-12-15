@@ -161,7 +161,18 @@ const backupV5 = backupV4
 const backupV6 = backupV5
   .extend({
     schema_version: z.literal(6),
-    profiles: z.array(v3Profile.extend({ startedAt: date, finishedAt: date }).strict()).max(100000),
+    profiles: z
+      .array(
+        v3Profile
+          .extend({
+            startedAt: date,
+            finishedAt: date,
+            wishlist: z.boolean(),
+            wishPriority: z.number().int().min(0).max(3),
+          })
+          .strict(),
+      )
+      .max(100000),
     items: z
       .array(
         backupV1.shape.items.element
@@ -212,7 +223,13 @@ export const backupSchema = z
   .transform((b) => ({
     ...b,
     schema_version: 6 as const,
-    profiles: b.profiles.map((p) => ({ startedAt: "", finishedAt: "", ...p })),
+    profiles: b.profiles.map((p) => ({
+      startedAt: "",
+      finishedAt: "",
+      wishlist: false,
+      wishPriority: 0,
+      ...p,
+    })),
     items: b.items.map((i) => ({
       priceMinor: null as number | null,
       currency: "",
@@ -439,12 +456,12 @@ export async function restoreBackup(b: Backup, userId: string) {
   const compatibleIds = [importId];
   // Files from older versions gain empty play dates and prices; keep their original identity.
   const fitsV5 =
-    b.profiles.every((p) => !p.startedAt && !p.finishedAt) &&
+    b.profiles.every((p) => !p.startedAt && !p.finishedAt && !p.wishlist && !p.wishPriority) &&
     b.items.every((i) => i.priceMinor === null && !i.currency && !i.acquiredAt);
   const v5 = {
     ...b,
     schema_version: 5,
-    profiles: b.profiles.map(({ startedAt, finishedAt, ...p }) => p),
+    profiles: b.profiles.map(({ startedAt, finishedAt, wishlist, wishPriority, ...p }) => p),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
   if (fitsV5)

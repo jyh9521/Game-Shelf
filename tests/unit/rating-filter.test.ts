@@ -6,16 +6,18 @@ test("评分筛选区分全部、未评分和每个合法星级", () => {
   for (const query of ["", "rating="]) {
     assert.deepEqual(buildLibraryQuery(new URLSearchParams(query), "owner").where, {
       userId: "owner",
+      wishlist: false,
     });
   }
   assert.deepEqual(buildLibraryQuery(new URLSearchParams("rating=unrated"), "owner").where, {
     userId: "owner",
+    wishlist: false,
     rating: null,
   });
   for (let rating = 1; rating <= 5; rating++) {
     assert.deepEqual(
       buildLibraryQuery(new URLSearchParams({ rating: String(rating) }), "owner").where,
-      { userId: "owner", rating },
+      { userId: "owner", wishlist: false, rating },
     );
   }
 });
@@ -28,7 +30,13 @@ test("评分、状态与收藏绑定同一用户档案，不影响拥有筛选�
     "owner",
   );
   const { game, ...profile } = query.where;
-  assert.deepEqual(profile, { userId: "owner", status: "CLEARED", favorite: true, rating: 5 });
+  assert.deepEqual(profile, {
+    userId: "owner",
+    wishlist: false,
+    status: "CLEARED",
+    favorite: true,
+    rating: 5,
+  });
   assert.deepEqual(game, {
     releases: {
       some: {
