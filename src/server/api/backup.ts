@@ -1,11 +1,20 @@
 import { db } from "@/lib/db";
 import { backupSchema, validateReferences, exportBackup, restoreBackup } from "@/lib/backup";
+import { exportCsv } from "@/lib/csv-export";
 import { body, result, type UserContext } from "./http";
 
 export async function handleBackup({ req, key, method, user }: UserContext) {
   if (key === "backup" && method === "GET")
     return result(await exportBackup(user.id), 200, {
       "Content-Disposition": `attachment; filename="gameshelf-${new Date().toISOString().slice(0, 10)}.json"`,
+    });
+  if (key === "backup/csv" && method === "GET")
+    return new Response(await exportCsv(user.id), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Content-Disposition": `attachment; filename="gameshelf-${new Date().toISOString().slice(0, 10)}.csv"`,
+      },
     });
   if (key === "backup/preview" && method === "POST") {
     const raw = await body(req);

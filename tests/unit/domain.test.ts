@@ -10,6 +10,7 @@ import {
   formatPrice,
 } from "../../src/lib/domain";
 import { hashPassword, verifyPassword } from "../../src/lib/auth";
+import { csvCell, csvLine } from "../../src/lib/csv-export";
 import { backupSchema, validateReferences } from "../../src/lib/backup";
 test("中文、日文、全角英文检索规范化", () => {
   assert.equal(normalize("  ＳＴＥＡＭ  Game  "), "steam game");
@@ -97,4 +98,11 @@ test("play dates fill only on a status change and prices use currency minor unit
   assert.throws(() => parsePrice("1.999", "USD"));
   assert.equal(formatPrice(5990, "CNY"), "CNY 59.90");
   assert.equal(formatPrice(7980, "JPY"), "JPY 7980");
+});
+
+test("CSV cells quote separators and neutralise spreadsheet formulas", () => {
+  assert.equal(csvLine(["a,b", 'say "hi"', null, 3]), '"a,b","say ""hi""",,3');
+  assert.equal(csvCell("=HYPERLINK(1)"), "'=HYPERLINK(1)");
+  assert.equal(csvCell("-1"), "'-1");
+  assert.equal(csvCell("line\nbreak"), '"line\nbreak"');
 });

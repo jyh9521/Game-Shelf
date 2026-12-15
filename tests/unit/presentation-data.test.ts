@@ -7,6 +7,7 @@ import test from "node:test";
 import { PrismaClient } from "@prisma/client";
 import { backupSchema, validateReferences } from "../../src/lib/backup";
 import { formatApiError } from "../../src/lib/client-api";
+import { batchInput } from "../../src/lib/batch";
 import { demoBackup, demoGames } from "../../src/lib/demo-collection";
 import { upstreamError } from "../../src/lib/metadata-http";
 
@@ -194,4 +195,15 @@ test("demoGames collections stay aligned with demoBackup and demo-local reset / 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("batch input needs one action and a complete collection change", () => {
+  const gameIds = ["tide"];
+  assert.equal(batchInput.safeParse({ gameIds }).success, false);
+  assert.equal(batchInput.safeParse({ gameIds, collectionId: "weekend" }).success, false);
+  assert.equal(batchInput.safeParse({ gameIds: [], favorite: true }).success, false);
+  assert.ok(batchInput.safeParse({ gameIds, status: "CLEARED" }).success);
+  assert.ok(
+    batchInput.safeParse({ gameIds, collectionId: "weekend", inCollection: false }).success,
+  );
 });

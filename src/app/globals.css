@@ -1984,3 +1984,89 @@ button.selected:hover {
     grid-template-columns: 1fr;
   }
 }
+.batch-toggle {
+  margin-left: 12px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.batch-toggle.active {
+  background: #232821;
+  color: #fff;
+}
+.batch-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  box-shadow: 0 8px 24px rgb(35 40 33 / 8%);
+  display: grid;
+  gap: 12px;
+}
+.batch-head,
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.batch-head strong {
+  margin-right: auto;
+  align-self: center;
+}
+.batch-actions label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.game-grid.selecting .game-tile {
+  position: relative;
+}
+.game-grid.selecting .game-tile::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgb(35 40 33 / 45%);
+  pointer-events: none;
+  z-index: 3;
+}
+.game-grid.selecting .game-tile.picked::after {
+  content: "✓";
+  color: #232821;
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  background: #d9f07a;
+}
+.game-grid.selecting .game-tile.picked .cover-wrap {
+  outline: 3px solid #b9d34f;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.game-grid.selecting .favorite-star {
+  display: none;
+}
+.csv-link {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 11px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+  background: #fff;
+}
+.csv-link:hover {
+  background: #f1f4e9;
+}

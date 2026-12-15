@@ -17,6 +17,23 @@ export const statusLabels = {
   DROPPED: "放弃",
   BACKLOG: "待游玩",
 };
+export const valueLabels: Record<string, string> = {
+  ...statusLabels,
+  PHYSICAL: "实体",
+  DIGITAL: "数字",
+  OTHER: "其他",
+  UNKNOWN: "未确认",
+  PURCHASE: "购买",
+  GIFT: "赠送",
+  FREE: "免费永久授权",
+  SUBSCRIPTION: "订阅",
+  FAMILY_SHARED: "家庭共享",
+  BORROWED: "借用",
+  ACTIVE: "有效",
+  EXPIRED: "过期",
+  RETURNED: "已归还",
+  REVOKED: "已撤销",
+};
 export const mediaTypes = ["PHYSICAL", "DIGITAL", "OTHER", "UNKNOWN"] as const;
 export const acquisitions = [
   "PURCHASE",

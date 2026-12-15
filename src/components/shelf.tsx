@@ -11,6 +11,7 @@ import { api } from "@/lib/client-api";
 import { GameRelations } from "./game-relations";
 import { GameEditor } from "./game-editor";
 import { PlayJournalView } from "./play-journal";
+import { BatchBar } from "./batch-bar";
 import { FieldHistory } from "./field-history";
 import { SourceLink } from "./metadata-lookup";
 import { PlatformManager, type PlatformEntry } from "./platform-manager";
@@ -25,6 +26,7 @@ import {
   acquisitions,
   accessStatuses,
   currencies,
+  valueLabels,
   currencyDigits,
   formatPrice,
   parsePrice,
@@ -109,23 +111,7 @@ type BackupPreview = {
   migratedFrom: number | null;
   empty: boolean;
 };
-const labels: Record<string, string> = {
-  ...statusLabels,
-  PHYSICAL: "实体",
-  DIGITAL: "数字",
-  OTHER: "其他",
-  UNKNOWN: "未确认",
-  PURCHASE: "购买",
-  GIFT: "赠送",
-  FREE: "免费永久授权",
-  SUBSCRIPTION: "订阅",
-  FAMILY_SHARED: "家庭共享",
-  BORROWED: "借用",
-  ACTIVE: "有效",
-  EXPIRED: "过期",
-  RETURNED: "已归还",
-  REVOKED: "已撤销",
-};
+const labels = valueLabels;
 function Options({ values }: { values: readonly string[] }) {
   return (
     <>
@@ -331,6 +317,7 @@ export default function Shelf() {
   const [libraryRevision, setLibraryRevision] = useState(0);
   const [collection, setCollection] = useState<BrowseFilter["collection"]>();
   const [pickerCollection, setPickerCollection] = useState("");
+  const [selected, setSelected] = useState<Set<string> | null>(null);
   const [removal, setRemoval] = useState<{ game: Game; item?: Item } | null>(null);
   const refreshAuth = () =>
     api<typeof auth & {}>("auth/status")
@@ -745,7 +732,7 @@ export default function Shelf() {
             className={view === "journal" ? "active" : ""}
             onClick={() => switchView("journal")}
           >
-            <span aria-hidden="true">◐</span>游玩历程
+            <span aria-hidden="true">✓</span>游玩历程
           </button>
           <button
             className={view === "platforms" ? "active" : ""}
@@ -843,7 +830,15 @@ export default function Shelf() {
                   </button>
                 )}
               </div>
-              <span>{librarySortLabels[sort]} · 作品视图</span>
+              <span>
+                {librarySortLabels[sort]} · 作品视图
+                <button
+                  className={"batch-toggle" + (selected ? " active" : "")}
+                  onClick={() => setSelected(selected ? null : new Set())}
+                >
+                  {selected ? "退出批量整理" : "批量整理"}
+                </button>
+              </span>
             </div>
             <section className="filters">
               <label className="search">
@@ -1090,50 +1085,74 @@ export default function Shelf() {
                 )}
               </section>
             ) : (
-              <section className="game-grid">
-                {games.map((g) => (
-                  <article className="game-tile" key={g.id}>
-                    <button
-                      className="game-card"
-                      onClick={() =>
-                        void run(async () => setDetail(await api<Game>(`games/${g.id}`)))
-                      }
+              <>
+                {selected && (
+                  <BatchBar
+                    selected={selected}
+                    pageIds={games.map((g) => g.id)}
+                    onSelect={setSelected}
+                    onClose={() => setSelected(null)}
+                    onDone={async (message) => {
+                      await reload(true);
+                      setNotice(message);
+                    }}
+                  />
+                )}
+                <section className={"game-grid" + (selected ? " selecting" : "")}>
+                  {games.map((g) => (
+                    <article
+                      className={"game-tile" + (selected?.has(g.id) ? " picked" : "")}
+                      key={g.id}
                     >
-                      <div className="cover-wrap">
-                        <Cover game={g} />
-                        <span className={`status-badge status-${g.profiles[0]?.status}`}>
-                          {labels[g.profiles[0]?.status]}
-                        </span>
-                        {g.profiles[0]?.favorite && <span className="favorite-star">★</span>}
-                      </div>
-                      <div className="card-text">
-                        <h2>{g.localizedTitle || g.title}</h2>
-                        <p>
-                          {[
-                            ...new Set(
-                              g.releases
-                                .filter((r) => r.contents.length)
-                                .map((r) => r.platform.name),
-                            ),
-                          ].join(" · ") || "暂无拥有记录"}
-                        </p>
-                        <div className="card-bottom">
-                          <span>{g.genre || "未分类"}</span>
-                          <span className="rating">
-                            {g.profiles[0]?.rating ? "★".repeat(g.profiles[0].rating) : "未评分"}
+                      <button
+                        className="game-card"
+                        aria-pressed={selected ? selected.has(g.id) : undefined}
+                        onClick={() => {
+                          if (!selected)
+                            return void run(async () =>
+                              setDetail(await api<Game>(`games/${g.id}`)),
+                            );
+                          const next = new Set(selected);
+                          if (!next.delete(g.id)) next.add(g.id);
+                          setSelected(next);
+                        }}
+                      >
+                        <div className="cover-wrap">
+                          <Cover game={g} />
+                          <span className={`status-badge status-${g.profiles[0]?.status}`}>
+                            {labels[g.profiles[0]?.status]}
                           </span>
+                          {g.profiles[0]?.favorite && <span className="favorite-star">★</span>}
                         </div>
-                      </div>
-                    </button>
-                    {g.rawgAttributed && (
-                      <small className="muted">
-                        来源记录：
-                        <SourceLink provider="rawg" />
-                      </small>
-                    )}
-                  </article>
-                ))}
-              </section>
+                        <div className="card-text">
+                          <h2>{g.localizedTitle || g.title}</h2>
+                          <p>
+                            {[
+                              ...new Set(
+                                g.releases
+                                  .filter((r) => r.contents.length)
+                                  .map((r) => r.platform.name),
+                              ),
+                            ].join(" · ") || "暂无拥有记录"}
+                          </p>
+                          <div className="card-bottom">
+                            <span>{g.genre || "未分类"}</span>
+                            <span className="rating">
+                              {g.profiles[0]?.rating ? "★".repeat(g.profiles[0].rating) : "未评分"}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                      {g.rawgAttributed && (
+                        <small className="muted">
+                          来源记录：
+                          <SourceLink provider="rawg" />
+                        </small>
+                      )}
+                    </article>
+                  ))}
+                </section>
+              </>
             )}
             <div className="pagination">
               <span>
@@ -1230,6 +1249,12 @@ export default function Shelf() {
                 >
                   下载 JSON 备份
                 </button>
+                <a className="csv-link" href="/api/backup/csv" download>
+                  导出 CSV 表格
+                </a>
+                <p className="muted">
+                  CSV 每份拥有记录一行，可用 Excel 或 Numbers 打开，仅用于查看和整理，不能用于恢复。
+                </p>
               </section>
               <section className="panel">
                 <span className="panel-icon">↙</span>

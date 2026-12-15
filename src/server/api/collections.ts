@@ -1,6 +1,7 @@
 import { playQueue, startPlaying } from "@/lib/play-queue";
 import { collectionOverview } from "@/lib/collection-overview";
 import { playJournal } from "@/lib/play-journal";
+import { batchUpdate } from "@/lib/batch";
 import {
   listCollections,
   saveCollection,
@@ -15,6 +16,8 @@ export async function handleCollections({ req, path, key, method, user }: UserCo
   if (key === "play-queue/start" && method === "POST")
     return result(await startPlaying(user.id, await body(req)));
   if (key === "overview" && method === "GET") return result(await collectionOverview(user.id));
+  if (key === "games/batch" && method === "POST")
+    return result(await batchUpdate(user.id, await body(req)));
   if (key === "journal" && method === "GET") return result(await playJournal(user.id));
   if (key === "collections" && method === "GET")
     return result(
