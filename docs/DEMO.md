@@ -14,7 +14,7 @@
 | 2:40 ～ 3:10 | 点「标记为游玩中」，回到总览，点「游玩中」 | 作品退出待玩候选池，进入游玩中清单，顶部显示当前筛选标记并可一键返回全部作品。其他拥有版本、评分和备注都保留。 |
 | 3:10 ～ 4:00 | 打开「备份与恢复」，下载 JSON 后选同一文件进行预览 | v5 预览会列出作品、拥有记录、合集、Steam 关联及忽略规则。正式恢复使用空实例。 |
 
-完整排练会修改演示库。需要在同一端口重置回初始四款样本时，运行 **`npm run demo -- --reset`**（保留原有 `login.json` 账号密码，并将重置前数据库备份为 `presentation.before-reset.db`）；14 日仅准备离线演示快照而不启动服务时，可运行 **`npm run demo -- --reset --prepare-only`**。另建独立端口样本可用 `npm run demo -- 3002`，登录资料位于 `.data/demo-3002/login.json`。免登录页面只在浏览器内记录本轮选择，点击「重置演示」即可重新开始。
+完整排练会修改演示库。需要在同一端口重置回初始四款样本时，运行 **`npm run demo -- --reset`**（保留原有 `login.json` 账号密码，并将重置前数据库备份为 `presentation.before-reset.db`）；14 日仅准备离线演示快照而不启动服务时，可运行 **`npm run demo -- --reset --prepare-only`**。排练结束后可运行 **`npm run demo -- --snapshot=1215`** 把当前演示库记录到 `.data/demo-3001/snapshots/1215/`，同时写入版本号、Git 提交号和是否有未提交改动；`npm run demo -- --list-snapshots` 列出已有快照。现场操作出错时停止服务，运行 **`npm run demo -- --restore=1215`** 即可回到排练时的状态并重新启动（恢复前的库备份为 `presentation.before-restore.db`，账号密码不变）。另建独立端口样本可用 `npm run demo -- 3002`，登录资料位于 `.data/demo-3002/login.json`。免登录页面只在浏览器内记录本轮选择，点击「重置演示」即可重新开始。
 
 ### Steam 加演
 

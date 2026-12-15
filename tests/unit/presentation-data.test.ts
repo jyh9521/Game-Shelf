@@ -80,7 +80,7 @@ test("formatApiError surfaces Retry-After guidance on 429 and Steam 403 gives pr
   assert.doesNotMatch(rawgDenied.message, /STEAM_WEB_API_KEY/);
 });
 
-test("demoGames collections stay aligned with demoBackup and demo-local --reset preserves login", async () => {
+test("demoGames collections stay aligned with demoBackup and demo-local reset / snapshot / restore keep the login", async () => {
   const b = sample();
   for (const c of b.collections) {
     const matched = demoGames
@@ -132,6 +132,32 @@ test("demoGames collections stay aligned with demoBackup and demo-local --reset 
     } finally {
       await client.$disconnect();
     }
+
+    assert.match(runDemo("--snapshot=rehearsal"), /--restore=rehearsal/);
+    const info = JSON.parse(
+      readFileSync(resolve(demoDir, "snapshots/rehearsal/snapshot.json"), "utf8"),
+    );
+    assert.equal(info.version, JSON.parse(readFileSync("package.json", "utf8")).version);
+    assert.throws(() => runDemo("--snapshot=rehearsal"), /已存在/);
+    assert.match(runDemo("--list-snapshots"), /rehearsal/);
+    client = new PrismaClient({ datasourceUrl: dbUrl });
+    try {
+      await client.gameCollection.create({
+        data: { id: "after-snapshot", userId: "admin", name: "快照后新增" },
+      });
+    } finally {
+      await client.$disconnect();
+    }
+    runDemo("--restore=rehearsal", "--prepare-only");
+    assert.equal(existsSync(resolve(demoDir, "presentation.before-restore.db")), true);
+    client = new PrismaClient({ datasourceUrl: dbUrl });
+    try {
+      assert.equal(await client.game.count(), 4);
+      assert.equal(await client.gameCollection.count(), 2);
+    } finally {
+      await client.$disconnect();
+    }
+    assert.throws(() => runDemo("--restore=missing", "--prepare-only"), /找不到快照/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
