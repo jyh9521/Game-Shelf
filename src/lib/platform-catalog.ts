@@ -101,3 +101,11 @@ export function removePlatform(id: string) {
     return { ok: true, removedUnusedReleases: unused.count };
   });
 }
+/** Find a platform by display name (case and width insensitive), creating it when missing. */
+export async function ensurePlatform(tx: Tx, name: string) {
+  const key = name.normalize("NFKC").toLowerCase().trim();
+  const all = await tx.platform.findMany();
+  const found = all.find((p) => p.name.normalize("NFKC").toLowerCase().trim() === key);
+  if (found) return found;
+  return tx.platform.create({ data: { id: await generateCode(tx, name), name } });
+}

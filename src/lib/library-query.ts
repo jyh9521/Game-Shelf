@@ -79,16 +79,30 @@ const query = z
     message: "类型和未分类条件不能同时指定",
   });
 
+export const GENRE_SEPARATOR = " / ";
+/** Matches a genre value that is exactly the type, or lists it among " / " separated types. */
+export function genreWhere(genre: string): Prisma.UserGameMetadataWhereInput {
+  if (!genre) return { genre: "" };
+  const sep = GENRE_SEPARATOR;
+  return {
+    OR: [
+      { genre },
+      { genre: { startsWith: genre + sep } },
+      { genre: { endsWith: sep + genre } },
+      { genre: { contains: sep + genre + sep } },
+    ],
+  };
+}
 export type LibraryFilterOptions = { genres: string[]; years: string[] };
 export function buildLibraryFilterOptions(
   genres: { genre: string }[],
   dates: { releaseDate: string }[],
 ): LibraryFilterOptions {
   return {
-    // 类型仍是完整的自由文本值；不拆分或改写已有分类。
-    genres: [...new Set(genres.map((g) => g.genre).filter((g) => g !== ""))].sort((a, b) =>
-      a.localeCompare(b, "zh-CN"),
-    ),
+    // 多个类型以 " / " 连接，候选按单个类型列出。
+    genres: [
+      ...new Set(genres.flatMap((g) => g.genre.split(GENRE_SEPARATOR)).filter((g) => g.trim())),
+    ].sort((a, b) => a.localeCompare(b, "zh-CN")),
     years: [
       ...new Set(
         dates
@@ -124,7 +138,7 @@ export function buildLibraryQuery(params: URLSearchParams, userId: string) {
       ? {
           metadata: {
             ...(search ? { searchText: { contains: search } } : {}),
-            ...(genre !== undefined ? { genre } : {}),
+            ...(genre !== undefined ? genreWhere(genre) : {}),
           },
         }
       : {}),

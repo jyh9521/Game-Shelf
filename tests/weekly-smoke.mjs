@@ -212,7 +212,7 @@ try {
     );
     const options = (await call("games?q=no-such-game&page=2")).filters;
     assert.deepEqual(options, {
-      genres: ["动作 / 冒险", "RPG", "unknown"],
+      genres: ["动作", "冒险", "RPG", "unknown"],
       years: ["2020", "2010", "2005"],
     });
 

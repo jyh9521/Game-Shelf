@@ -1,13 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLibraryQuery, buildLibraryFilterOptions } from "../../src/lib/library-query";
+import {
+  buildLibraryQuery,
+  buildLibraryFilterOptions,
+  genreWhere,
+} from "../../src/lib/library-query";
 
-test("类型是完整的现有值，未分类与名为 unknown 的类型互不冲突", () => {
-  for (const genre of ["RPG", "动作 / 冒险", "unknown", "  RPG  ", "未分类"]) {
-    assert.deepEqual(buildLibraryQuery(new URLSearchParams({ genre }), "owner").where.metadata, {
-      genre,
-    });
+test("类型按单个类型匹配，未分类与名为 unknown 的类型互不冲突", () => {
+  for (const genre of ["RPG", "unknown", "  RPG  ", "未分类"]) {
+    assert.deepEqual(
+      buildLibraryQuery(new URLSearchParams({ genre }), "owner").where.metadata,
+      genreWhere(genre),
+    );
   }
+  assert.deepEqual(genreWhere("RPG"), {
+    OR: [
+      { genre: "RPG" },
+      { genre: { startsWith: "RPG / " } },
+      { genre: { endsWith: " / RPG" } },
+      { genre: { contains: " / RPG / " } },
+    ],
+  });
   assert.deepEqual(
     buildLibraryQuery(new URLSearchParams("unclassified=true"), "owner").where.metadata,
     { genre: "" },
@@ -32,7 +45,7 @@ test("年份与平台及拥有条件绑定同一发行和条目，不跨版本�
     "owner",
   );
   const { game, metadata, ...profile } = q.where;
-  assert.deepEqual(metadata, { genre: "RPG" });
+  assert.deepEqual(metadata, genreWhere("RPG"));
   assert.deepEqual(game, {
     releases: {
       some: {
@@ -91,15 +104,15 @@ test("未知年份只匹配本人拥有的未知日期，合法四位年份保�
   }
 });
 
-test("筛选候选去重：保留完整类型，年份从日期精度提取并倒序", () => {
+test("筛选候选去重：多类型拆成单个类型，年份从日期精度提取并倒序", () => {
   assert.deepEqual(
     buildLibraryFilterOptions(
-      [{ genre: "RPG" }, { genre: "RPG" }, { genre: "" }, { genre: "动作 / 冒险" }],
+      [{ genre: "RPG" }, { genre: "RPG" }, { genre: "" }, { genre: "动作 / 冒险 / RPG" }],
       ["2005", "2005-02", "2005-02-28", "2020-02-29", "", "0001", "0000", "bad"].map(
         (releaseDate) => ({ releaseDate }),
       ),
     ),
-    { genres: ["动作 / 冒险", "RPG"], years: ["2020", "2005", "0001"] },
+    { genres: ["动作", "冒险", "RPG"], years: ["2020", "2005", "0001"] },
   );
   assert.deepEqual(buildLibraryFilterOptions([], []), { genres: [], years: [] });
 });

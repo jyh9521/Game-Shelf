@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { backupSchema, validateReferences, exportBackup, restoreBackup } from "@/lib/backup";
 import { exportCsv } from "@/lib/csv-export";
+import { blogFilesInput, importBlog, previewBlog } from "@/lib/blog-import";
 import { body, result, type UserContext } from "./http";
 
 export async function handleBackup({ req, key, method, user }: UserContext) {
@@ -37,6 +38,10 @@ export async function handleBackup({ req, key, method, user }: UserContext) {
         (await db.gameCollection.count()) === 0,
     });
   }
+  if (key === "import/blog/preview" && method === "POST")
+    return result(await previewBlog(user.id, blogFilesInput.parse(await body(req))));
+  if (key === "import/blog" && method === "POST")
+    return result(await importBlog(user.id, blogFilesInput.parse(await body(req))));
   if (key === "backup/restore" && method === "POST")
     return result(await restoreBackup(backupSchema.parse(await body(req)), user.id));
   return null;

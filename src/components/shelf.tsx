@@ -15,6 +15,7 @@ import { PlayJournalView } from "./play-journal";
 import { PlayTimeline } from "./play-timeline";
 import { BatchBar } from "./batch-bar";
 import { WishlistView } from "./wishlist";
+import { BlogImport } from "./blog-import";
 import { wishPriorityLabels } from "@/lib/wishlist-labels";
 import { FieldHistory } from "./field-history";
 import { SourceLink } from "./metadata-lookup";
@@ -25,7 +26,6 @@ import { PlayPicker } from "./play-picker";
 import {
   effectiveSeconds,
   statuses,
-  statusLabels,
   mediaTypes,
   acquisitions,
   accessStatuses,
@@ -1340,6 +1340,12 @@ export default function Shelf() {
                   </div>
                 )}
               </section>
+              <BlogImport
+                onImported={async () => {
+                  setCatalog(await api<Catalog>("catalog"));
+                  await reload(true);
+                }}
+              />
             </div>
           </>
         )}
