@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client-api";
-import { localToday, statusLabels } from "@/lib/domain";
-import { journalYear, journalYears, type JournalEntry, type PlayJournal } from "@/lib/play-journal";
+import { localToday, playEventLabels, statusLabels } from "@/lib/domain";
+import { journalYear, journalYears, type JournalGame, type PlayJournal } from "@/lib/play-journal";
 
-function Thumb({ entry }: { entry: JournalEntry }) {
+function Thumb({ entry }: { entry: JournalGame }) {
   return (
     <span className={`journal-thumb tone-${entry.title.length % 5}`} aria-hidden="true">
       {entry.coverUrl ? (
@@ -38,20 +38,22 @@ export function PlayJournalView({
       current = false;
     };
   }, [revision]);
-  const playing = data?.entries.filter((e) => e.status === "PLAYING") ?? [];
-  const summary = data ? journalYear(data.entries, year) : null;
+  const playing = data?.playing ?? [];
+  const summary = data ? journalYear(data.events, year) : null;
   return (
     <>
       <section className="page-heading">
         <div>
           <h1>游玩历程</h1>
-          <p>按年份回看开始和通关的作品。改为游玩中、已通关或已完成时会自动记下日期。</p>
+          <p>
+            按年份回看每一次开始、通关和搁置。改变游玩状态时会自动记一笔，也可以在作品详情里补写心得。
+          </p>
         </div>
         {data && (
           <label className="journal-year">
             年份
             <select value={year} onChange={(e) => setYear(e.target.value)}>
-              {journalYears(data.entries, thisYear).map((y) => (
+              {journalYears(data.events, thisYear).map((y) => (
                 <option key={y}>{y}</option>
               ))}
             </select>
@@ -99,9 +101,7 @@ export function PlayJournalView({
                     <Thumb entry={entry} />
                     <span>
                       <strong>{entry.title}</strong>
-                      <small>
-                        {entry.startedAt ? `开始于 ${entry.startedAt}` : "开始日期未记录"}
-                      </small>
+                      <small>{entry.since ? `开始于 ${entry.since}` : "开始日期未记录"}</small>
                     </span>
                   </button>
                 ))}
@@ -117,20 +117,19 @@ export function PlayJournalView({
               <div className="journal-month" key={month}>
                 <h3>{month ? `${Number(month)} 月` : "月份未记录"}</h3>
                 <ol>
-                  {events.map(({ date, kind, entry }) => (
-                    <li key={kind + entry.gameId}>
-                      <button onClick={() => onOpen(entry.gameId)}>
+                  {events.map(({ id, date, kind, note, game }) => (
+                    <li key={id}>
+                      <button onClick={() => onOpen(game.gameId)}>
                         <time>{date.slice(5) || year}</time>
-                        <span className={"journal-kind " + kind}>
-                          {kind === "started" ? "开始" : "通关"}
-                        </span>
-                        <Thumb entry={entry} />
+                        <span className={"journal-kind " + kind}>{playEventLabels[kind]}</span>
+                        <Thumb entry={game} />
                         <span>
-                          <strong>{entry.title}</strong>
+                          <strong>{game.title}</strong>
                           <small>
-                            {statusLabels[entry.status as keyof typeof statusLabels]}
-                            {entry.rating ? " · " + "★".repeat(entry.rating) : ""}
+                            {statusLabels[game.status as keyof typeof statusLabels]}
+                            {game.rating ? " · " + "★".repeat(game.rating) : ""}
                           </small>
+                          {note && <em className="journal-note">{note}</em>}
                         </span>
                       </button>
                     </li>

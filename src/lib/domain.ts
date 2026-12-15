@@ -63,20 +63,26 @@ export function parsePrice(text: string, currency: string): number | null {
   return Math.round(Number(value) * 10 ** digits);
 }
 export const localToday = () => new Date().toLocaleDateString("sv-SE");
-// Fill a missing start / finish date only when the status actually moves there.
-export function playDates(
-  before: string | null,
-  status: string,
-  dates: { startedAt: string; finishedAt: string },
-  today = localToday(),
-) {
-  const { startedAt, finishedAt } = dates;
-  if (before === status) return { startedAt, finishedAt };
-  const finished = (finishedStatuses as readonly string[]).includes(status);
-  return {
-    startedAt: startedAt || (status === "PLAYING" ? today : ""),
-    finishedAt: finishedAt || (finished ? today : ""),
-  };
+export const playEventKinds = ["START", "FINISH", "COMPLETE", "PAUSE", "DROP", "NOTE"] as const;
+export type PlayEventKind = (typeof playEventKinds)[number];
+export const playEventLabels: Record<PlayEventKind, string> = {
+  START: "开始游戏",
+  FINISH: "通关游戏",
+  COMPLETE: "全部完成",
+  PAUSE: "暂时搁置",
+  DROP: "AFK",
+  NOTE: "游玩记录",
+};
+const statusEvents: Partial<Record<string, PlayEventKind>> = {
+  PLAYING: "START",
+  CLEARED: "FINISH",
+  COMPLETED: "COMPLETE",
+  ON_HOLD: "PAUSE",
+  DROPPED: "DROP",
+};
+/** The timeline event implied by moving to a status, or null when nothing changes. */
+export function statusEvent(before: string | null, status: string): PlayEventKind | null {
+  return before === status ? null : (statusEvents[status] ?? null);
 }
 export const MAX_GAME_DESCRIPTION = 20000;
 export const normalize = (text: string) =>
@@ -133,8 +139,6 @@ export const gameInput = z
     rating: z.number().int().min(1).max(5).nullable().default(null),
     favorite: z.boolean().default(false),
     memo: text(20000).default(""),
-    startedAt: date.default(""),
-    finishedAt: date.default(""),
   })
   .strict();
 export const releaseInput = ownershipInput.pick({
@@ -179,3 +183,6 @@ export const defaultStores = [
   ["XBOX", "Xbox Store"],
   ["PHYSICAL", "实体渠道"],
 ];
+export const playEventInput = z
+  .object({ kind: z.enum(playEventKinds), date, note: text(20000).default("") })
+  .strict();

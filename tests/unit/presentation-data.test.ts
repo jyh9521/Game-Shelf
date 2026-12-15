@@ -26,10 +26,10 @@ test("the presentation shelf has four works, six releases and seven independent 
 });
 
 const legacyShape = () => {
-  const b = sample();
+  const { playEvents, ...b } = sample();
   return {
     ...b,
-    profiles: b.profiles.map(({ startedAt, finishedAt, wishlist, wishPriority, ...p }) => p),
+    profiles: b.profiles.map(({ wishlist, wishPriority, ...p }) => p),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
 };
@@ -54,26 +54,35 @@ test("v4 keeps its Steam links when upgraded to v6", () => {
   assert.equal(backupSchema.safeParse({ ...b, steamBatches: [] }).success, false);
 });
 
-test("v6 keeps play dates and prices; v5 gains empty values and rejects them", () => {
+test("v6 keeps play events and prices; v5 gains empty values and rejects them", () => {
   const b = sample();
   validateReferences(b);
   assert.equal(b.schema_version, 6);
   assert.ok(b.items.some((i) => i.priceMinor === 6800 && i.currency === "CNY"));
-  const dated = {
-    ...b,
-    profiles: b.profiles.map((p) => ({ ...p, startedAt: "2026-12", finishedAt: "2026-12-14" })),
-  };
-  assert.equal(backupSchema.parse(dated).profiles[0].finishedAt, "2026-12-14");
-  assert.equal(
-    backupSchema.safeParse({ ...dated, profiles: [{ ...dated.profiles[0], startedAt: "12/1" }] })
-      .success,
-    false,
+  assert.deepEqual(
+    b.playEvents.map((e) => e.kind),
+    ["NOTE", "START", "PAUSE"],
   );
+  const [first] = b.playEvents;
+  for (const bad of [{ date: "12/1" }, { kind: "LAUNCH" }, { gameId: "missing" }]) {
+    const parsed = backupSchema.safeParse({ ...b, playEvents: [{ ...first, ...bad }] });
+    assert.ok(
+      !parsed.success ||
+        (() => {
+          try {
+            validateReferences(parsed.data);
+            return false;
+          } catch {
+            return true;
+          }
+        })(),
+    );
+  }
   const v5 = backupSchema.parse({ ...legacyShape(), schema_version: 5 });
   assert.equal(v5.schema_version, 6);
   assert.deepEqual(
-    [v5.items[0].priceMinor, v5.items[0].currency, v5.profiles[0].startedAt],
-    [null, "", ""],
+    [v5.items[0].priceMinor, v5.items[0].currency, v5.profiles[0].wishlist, v5.playEvents],
+    [null, "", false, []],
   );
   assert.equal(backupSchema.safeParse({ ...b, schema_version: 5 }).success, false);
 });

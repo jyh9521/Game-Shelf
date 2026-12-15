@@ -5,7 +5,8 @@ import {
   gameInput,
   date,
   effectiveSeconds,
-  playDates,
+  statusEvent,
+  playEventInput,
   parsePrice,
   formatPrice,
 } from "../../src/lib/domain";
@@ -78,19 +79,15 @@ test("版本化备份拒绝未知字段、未知版本和悬空引用", () => {
   assert.throws(() => validateReferences(b), /悬空引用/);
 });
 
-test("play dates fill only on a status change and prices use currency minor units", () => {
-  const empty = { startedAt: "", finishedAt: "" };
-  assert.deepEqual(playDates("UNPLAYED", "PLAYING", empty, "2026-12-15"), {
-    startedAt: "2026-12-15",
-    finishedAt: "",
-  });
-  assert.deepEqual(
-    playDates("PLAYING", "CLEARED", { startedAt: "2026-11", finishedAt: "" }, "2026-12-15"),
-    { startedAt: "2026-11", finishedAt: "2026-12-15" },
-  );
-  const input = { ...empty, title: "x" };
-  assert.deepEqual(playDates("CLEARED", "CLEARED", input, "2026-12-15"), empty);
-  assert.deepEqual(playDates(null, "BACKLOG", empty, "2026-12-15"), empty);
+test("status changes imply timeline events and prices use currency minor units", () => {
+  assert.equal(statusEvent("UNPLAYED", "PLAYING"), "START");
+  assert.equal(statusEvent("PLAYING", "CLEARED"), "FINISH");
+  assert.equal(statusEvent("CLEARED", "COMPLETED"), "COMPLETE");
+  assert.equal(statusEvent("PLAYING", "DROPPED"), "DROP");
+  assert.equal(statusEvent("CLEARED", "CLEARED"), null);
+  assert.equal(statusEvent(null, "BACKLOG"), null);
+  assert.ok(playEventInput.safeParse({ kind: "NOTE", date: "", note: "x" }).success);
+  assert.equal(playEventInput.safeParse({ kind: "NOTE", date: "2026-13" }).success, false);
   assert.equal(parsePrice("59.9", "CNY"), 5990);
   assert.equal(parsePrice("7980", "JPY"), 7980);
   assert.equal(parsePrice("", "USD"), null);

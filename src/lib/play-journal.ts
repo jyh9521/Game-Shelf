@@ -1,73 +1,79 @@
 import { db } from "./db";
+import type { PlayEventKind } from "./domain";
 
-export type JournalEntry = {
+export type JournalGame = {
   gameId: string;
   title: string;
   coverUrl: string;
   status: string;
   rating: number | null;
-  startedAt: string;
-  finishedAt: string;
 };
+export type JournalEvent = {
+  id: string;
+  date: string;
+  kind: PlayEventKind;
+  note: string;
+  game: JournalGame;
+};
+const finishKinds = ["FINISH", "COMPLETE"];
 
-/** Games with a recorded start / finish date, plus everything currently being played. */
+/** Every dated play event of the user, plus the works currently being played. */
 export async function playJournal(userId: string) {
-  const rows = await db.userGameProfile.findMany({
-    where: {
-      userId,
-      OR: [{ startedAt: { not: "" } }, { finishedAt: { not: "" } }, { status: "PLAYING" }],
-    },
+  const profiles = await db.userGameProfile.findMany({
+    where: { userId, OR: [{ playEvents: { some: {} } }, { status: "PLAYING" }] },
     select: {
       gameId: true,
       status: true,
       rating: true,
-      startedAt: true,
-      finishedAt: true,
       metadata: { select: { title: true, localizedTitle: true, coverUrl: true } },
       game: { select: { title: true, localizedTitle: true, coverUrl: true } },
+      playEvents: { select: { id: true, date: true, kind: true, note: true } },
     },
   });
   const undated = await db.userGameProfile.count({
-    where: { userId, status: { in: ["CLEARED", "COMPLETED"] }, finishedAt: "" },
+    where: {
+      userId,
+      status: { in: ["CLEARED", "COMPLETED"] },
+      playEvents: { none: { kind: { in: finishKinds }, date: { not: "" } } },
+    },
   });
-  const entries: JournalEntry[] = rows.map(({ metadata, game, ...p }) => {
-    const m = metadata ?? game;
-    return { ...p, title: m.localizedTitle || m.title, coverUrl: m.coverUrl };
-  });
-  return { entries, undated };
+  const events: JournalEvent[] = [];
+  const playing: (JournalGame & { since: string })[] = [];
+  for (const { metadata, game: base, playEvents, ...p } of profiles) {
+    const m = metadata ?? base;
+    const game = { ...p, title: m.localizedTitle || m.title, coverUrl: m.coverUrl };
+    for (const e of playEvents)
+      if (e.date) events.push({ ...e, kind: e.kind as PlayEventKind, game });
+    if (p.status === "PLAYING")
+      playing.push({
+        ...game,
+        since: playEvents
+          .filter((e) => e.kind === "START" && e.date)
+          .reduce((latest, e) => (e.date > latest ? e.date : latest), ""),
+      });
+  }
+  return { events, playing, undated };
 }
 export type PlayJournal = Awaited<ReturnType<typeof playJournal>>;
 
-export type JournalEvent = { date: string; kind: "started" | "finished"; entry: JournalEntry };
-/** Flatten dated entries into events for one year, newest first. */
-export function journalYear(entries: JournalEntry[], year: string) {
-  const events: JournalEvent[] = [];
-  for (const entry of entries) {
-    if (entry.startedAt.startsWith(year))
-      events.push({ date: entry.startedAt, kind: "started", entry });
-    if (entry.finishedAt.startsWith(year))
-      events.push({ date: entry.finishedAt, kind: "finished", entry });
-  }
-  events.sort(
-    (a, b) =>
-      b.date.localeCompare(a.date) ||
-      Number(a.kind === "started") - Number(b.kind === "started") ||
-      a.entry.title.localeCompare(b.entry.title),
-  );
+/** Events of one year, newest first, grouped by month ("" when only the year is known). */
+export function journalYear(events: JournalEvent[], year: string) {
+  const list = events
+    .filter((e) => e.date.slice(0, 4) === year)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.game.title.localeCompare(b.game.title));
   const months = new Map<string, JournalEvent[]>();
-  for (const event of events) {
-    const month = event.date.slice(5, 7) || "";
+  for (const event of list) {
+    const month = event.date.slice(5, 7);
     months.set(month, [...(months.get(month) ?? []), event]);
   }
+  const games = (kinds: string[]) =>
+    new Set(list.filter((e) => kinds.includes(e.kind)).map((e) => e.game.gameId)).size;
   return {
-    started: events.filter((e) => e.kind === "started").length,
-    finished: events.filter((e) => e.kind === "finished").length,
-    months: [...months].map(([month, list]) => ({ month, events: list })),
+    started: games(["START"]),
+    finished: games(finishKinds),
+    months: [...months].map(([month, events]) => ({ month, events })),
   };
 }
-export function journalYears(entries: JournalEntry[], current: string) {
-  const years = new Set([current]);
-  for (const e of entries)
-    for (const date of [e.startedAt, e.finishedAt]) if (date) years.add(date.slice(0, 4));
-  return [...years].sort().reverse();
+export function journalYears(events: JournalEvent[], current: string) {
+  return [...new Set([current, ...events.map((e) => e.date.slice(0, 4))])].sort().reverse();
 }

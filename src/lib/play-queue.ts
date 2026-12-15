@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "./db";
 import { MetadataError } from "./metadata-http";
-import { localToday } from "./domain";
+import { recordStatusEvent } from "./play-events";
 
 const queueStates = ["BACKLOG", "UNPLAYED"];
 const playableRelease = (userId: string, platformId?: string) => ({
@@ -70,10 +70,7 @@ export async function startPlaying(userId: string, raw: unknown) {
   };
   const updated = await db.$transaction(async (tx) => {
     const done = await tx.userGameProfile.updateMany({ where, data: { status: "PLAYING" } });
-    await tx.userGameProfile.updateMany({
-      where: { userId, gameId, startedAt: "" },
-      data: { startedAt: localToday() },
-    });
+    if (done.count) await recordStatusEvent(tx, userId, gameId, null, "PLAYING");
     return done;
   });
   if (!updated.count) throw new MetadataError(409, "这款游戏的状态或可用版本已变化，请重新挑选。");

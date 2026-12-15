@@ -20,8 +20,6 @@ type EditorProfile = {
   rating: number | null;
   favorite: boolean;
   memo: string;
-  startedAt: string;
-  finishedAt: string;
   overridesJson: string;
 };
 type EditorGame = Metadata & { rawgAttributed: boolean; profiles: EditorProfile[] };
@@ -203,24 +201,6 @@ export function GameEditor({
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              开始游玩日期
-              <input
-                name="startedAt"
-                maxLength={10}
-                placeholder="改为游玩中时自动填写"
-                defaultValue={personal?.startedAt ?? ""}
-              />
-            </label>
-            <label>
-              通关 / 完成日期
-              <input
-                name="finishedAt"
-                maxLength={10}
-                placeholder="改为已通关、已完成时自动填写"
-                defaultValue={personal?.finishedAt ?? ""}
-              />
             </label>
             <label className="wide">
               简介

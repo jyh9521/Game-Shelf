@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { ownershipInput, releaseInput } from "@/lib/domain";
 import { editContent } from "@/lib/library";
+import { deleteEvent, editEvent } from "@/lib/play-events";
 import { relationEditInput } from "@/lib/relation-domain";
 import { changeRelation } from "@/lib/relations";
 import { beforeSteamDeletion } from "@/lib/steam-activity";
@@ -14,6 +15,10 @@ export async function handleLibrary({ req, path, method, user }: UserContext) {
     if (method === "PUT")
       return result(await changeRelation(user.id, id, relationEditInput.parse(await body(req))));
     if (method === "DELETE") return result(await changeRelation(user.id, id, null));
+  }
+  if (resource === "events") {
+    if (method === "PUT") return result(await editEvent(user.id, id, await body(req)));
+    if (method === "DELETE") return result(await deleteEvent(user.id, id));
   }
   if (resource === "contents" && method === "PUT") {
     const input = releaseInput.parse(await body(req));

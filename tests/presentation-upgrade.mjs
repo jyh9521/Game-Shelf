@@ -103,8 +103,9 @@ export async function checkPresentationUpgrade(file) {
         upgraded.gameCollection.count(),
         upgraded.steamBatch.count(),
         upgraded.steamIgnore.count(),
+        upgraded.playEvent.count(),
       ]),
-      [0, 0, 0],
+      [0, 0, 0, 0],
     );
     assert.deepEqual(
       await upgraded.libraryItem.findUnique({
@@ -116,9 +117,9 @@ export async function checkPresentationUpgrade(file) {
     assert.deepEqual(
       await upgraded.userGameProfile.findUnique({
         where: { id: "profile" },
-        select: columns("startedAt", "finishedAt"),
+        select: columns("wishlist", "wishPriority"),
       }),
-      { startedAt: "", finishedAt: "" },
+      { wishlist: false, wishPriority: 0 },
     );
     await upgraded.gameCollection.create({ data: { id: "after", name: "升级后", userId } });
   } finally {

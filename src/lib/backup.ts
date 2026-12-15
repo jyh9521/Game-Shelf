@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "./db";
-import { gameInput, ownershipInput, date, statuses } from "./domain";
+import { gameInput, ownershipInput, date, statuses, playEventInput } from "./domain";
 import { hashToken } from "./auth";
 import {
   relationRecord,
@@ -158,6 +158,9 @@ const backupV5 = backupV4
     collections: z.array(collectionRecord).max(100000),
   })
   .strict();
+const playEventRecord = playEventInput
+  .extend({ id, gameId: id, note: z.string().max(20000), createdAt: timestamp })
+  .strict();
 const backupV6 = backupV5
   .extend({
     schema_version: z.literal(6),
@@ -165,14 +168,13 @@ const backupV6 = backupV5
       .array(
         v3Profile
           .extend({
-            startedAt: date,
-            finishedAt: date,
             wishlist: z.boolean(),
             wishPriority: z.number().int().min(0).max(3),
           })
           .strict(),
       )
       .max(100000),
+    playEvents: z.array(playEventRecord).max(300000),
     items: z
       .array(
         backupV1.shape.items.element
@@ -224,8 +226,6 @@ export const backupSchema = z
     ...b,
     schema_version: 6 as const,
     profiles: b.profiles.map((p) => ({
-      startedAt: "",
-      finishedAt: "",
       wishlist: false,
       wishPriority: 0,
       ...p,
@@ -242,6 +242,7 @@ export const backupSchema = z
     steamLinks: "steamLinks" in b ? b.steamLinks : [],
     steamIgnores: "steamIgnores" in b ? b.steamIgnores : [],
     collections: "collections" in b ? b.collections : [],
+    playEvents: "playEvents" in b ? b.playEvents : [],
   }));
 export type Backup = z.infer<typeof backupSchema>;
 export function validateReferences(b: Backup) {
@@ -261,6 +262,7 @@ export function validateReferences(b: Backup) {
     "steamLinks",
     "steamIgnores",
     "collections",
+    "playEvents",
   ] as const) {
     const ids = b[name].map((v) => v.id);
     if (new Set(ids).size !== ids.length) throw new Error(`${name} 存在重复 ID`);
@@ -313,6 +315,7 @@ export function validateReferences(b: Backup) {
     if (new Set(c.gameIds).size !== c.gameIds.length) throw new Error("合集内作品重复");
     if (c.gameIds.some((gameId) => !profiles.has(gameId))) throw new Error("合集成员缺少个人档案");
   }
+  if (b.playEvents.some((e) => !profiles.has(e.gameId))) throw new Error("游玩记录缺少个人档案");
   const populatedItems = new Set(b.contents.map((c) => c.libraryItemId));
   for (const i of b.items) if (!populatedItems.has(i.id)) throw new Error("库条目缺少内容");
   for (const c of b.contents)
@@ -422,6 +425,12 @@ export async function exportBackup(userId: string): Promise<Backup> {
           createdAt: rule.createdAt.toISOString(),
         }),
       ),
+      playEvents: (
+        await tx.playEvent.findMany({
+          where: { userId },
+          orderBy: [{ date: "asc" }, { id: "asc" }],
+        })
+      ).map(({ userId, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString() })),
       collections: (
         await tx.gameCollection.findMany({
           where: { userId },
@@ -456,12 +465,14 @@ export async function restoreBackup(b: Backup, userId: string) {
   const compatibleIds = [importId];
   // Files from older versions gain empty play dates and prices; keep their original identity.
   const fitsV5 =
-    b.profiles.every((p) => !p.startedAt && !p.finishedAt && !p.wishlist && !p.wishPriority) &&
+    !b.playEvents.length &&
+    b.profiles.every((p) => !p.wishlist && !p.wishPriority) &&
     b.items.every((i) => i.priceMinor === null && !i.currency && !i.acquiredAt);
+  const { playEvents: _events, ...withoutEvents } = b;
   const v5 = {
-    ...b,
+    ...withoutEvents,
     schema_version: 5,
-    profiles: b.profiles.map(({ startedAt, finishedAt, wishlist, wishPriority, ...p }) => p),
+    profiles: b.profiles.map(({ wishlist, wishPriority, ...p }) => p),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
   if (fitsV5)
@@ -549,6 +560,9 @@ export async function restoreBackup(b: Backup, userId: string) {
       });
       await tx.gameCollection.createMany({
         data: b.collections.map(({ id, name }) => ({ id, name, userId })),
+      });
+      await tx.playEvent.createMany({
+        data: b.playEvents.map((e) => ({ ...e, createdAt: new Date(e.createdAt), userId })),
       });
       await tx.collectionMember.createMany({
         data: b.collections.flatMap((c) =>

@@ -17,8 +17,8 @@ const header = [
   "游玩状态",
   "评分",
   "收藏",
-  "开始日期",
-  "完成日期",
+  "首次开始",
+  "最近通关",
   "类型",
   "开发商",
   "发行商",
@@ -37,6 +37,12 @@ const header = [
   "备注",
 ];
 
+const dated = (events: { kind: string; date: string }[], kinds: string[]) =>
+  events
+    .filter((e) => e.date && kinds.includes(e.kind))
+    .map((e) => e.date)
+    .sort();
+
 /** One row per owned copy and platform; works without ownership get one row of their own. */
 export async function exportCsv(userId: string) {
   const profiles = await db.userGameProfile.findMany({
@@ -44,6 +50,7 @@ export async function exportCsv(userId: string) {
     include: {
       metadata: true,
       collectionMembers: { select: { collection: { select: { name: true } } } },
+      playEvents: { select: { kind: true, date: true } },
       game: {
         include: {
           releases: {
@@ -68,8 +75,8 @@ export async function exportCsv(userId: string) {
       valueLabels[p.status] ?? p.status,
       p.rating,
       p.favorite ? "是" : "",
-      p.startedAt,
-      p.finishedAt,
+      dated(p.playEvents, ["START"]).at(0) ?? "",
+      dated(p.playEvents, ["FINISH", "COMPLETE"]).at(-1) ?? "",
       m.genre,
       m.developer,
       m.publisher,

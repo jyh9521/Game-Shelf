@@ -4,6 +4,7 @@ import { ownershipInput } from "@/lib/domain";
 import { addOwnership, ownsGame } from "@/lib/library";
 import { buildLibraryQuery, buildLibraryFilterOptions } from "@/lib/library-query";
 import { relationInput } from "@/lib/relation-domain";
+import { addEvent, listEvents } from "@/lib/play-events";
 import { listRelations, createRelation } from "@/lib/relations";
 import {
   createGame,
@@ -143,6 +144,10 @@ export async function handleGames(ctx: UserContext) {
   if (path.length === 3 && path[2] === "items" && method === "POST") {
     const input = ownershipInput.parse(await body(req));
     return result(await db.$transaction((tx) => addOwnership(tx, user.id, id, input)), 201);
+  }
+  if (path.length === 3 && path[2] === "events") {
+    if (method === "GET") return result(await listEvents(user.id, id));
+    if (method === "POST") return result(await addEvent(user.id, id, await body(req)), 201);
   }
   if (path.length === 3 && path[2] === "relations") {
     if (method === "GET") return result(await listRelations(user.id, id));

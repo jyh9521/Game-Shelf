@@ -138,8 +138,6 @@ model UserGameProfile {
   rating Int?
   favorite Boolean @default(false)
   memo String @default("")
-  startedAt String @default("")
-  finishedAt String @default("")
   // Wishlist entries have no owned copy yet; adding one moves them into the library.
   wishlist Boolean @default(false)
   wishPriority Int @default(0)
@@ -149,6 +147,7 @@ model UserGameProfile {
   metadata UserGameMetadata?
   steamLinks SteamImportLink[]
   collectionMembers CollectionMember[]
+  playEvents PlayEvent[]
   @@unique([userId, gameId])
   @@index([userId, status])
   @@index([userId, wishlist])
@@ -322,5 +321,19 @@ model CollectionMember {
   collection GameCollection @relation(fields: [userId, collectionId], references: [userId, id], onDelete: Cascade)
   profile UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
   @@id([userId, collectionId, gameId])
+  @@index([userId, gameId])
+}
+
+// Dated play history per personal profile: several starts and clears per work are allowed.
+model PlayEvent {
+  id String @id
+  userId String
+  gameId String
+  date String
+  kind String
+  note String @default("")
+  createdAt DateTime @default(now())
+  profile UserGameProfile @relation(fields: [userId, gameId], references: [userId, gameId], onDelete: Cascade)
+  @@index([userId, date])
   @@index([userId, gameId])
 }

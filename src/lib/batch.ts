@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "./db";
-import { playDates, statuses } from "./domain";
+import { statuses } from "./domain";
+import { recordStatusEvent } from "./play-events";
 import { MetadataError } from "./metadata-http";
 
 const id = z.string().min(1).max(100);
@@ -28,16 +29,15 @@ export async function batchUpdate(userId: string, raw: unknown) {
   return db.$transaction(async (tx) => {
     const profiles = await tx.userGameProfile.findMany({
       where: { userId, gameId: { in: gameIds } },
-      select: { id: true, gameId: true, status: true, startedAt: true, finishedAt: true },
+      select: { id: true, gameId: true, status: true },
     });
     if (profiles.length !== gameIds.length)
       throw new MetadataError(404, "部分作品不存在或已删除。");
     if (input.status)
-      for (const p of profiles)
-        await tx.userGameProfile.update({
-          where: { id: p.id },
-          data: { status: input.status, ...playDates(p.status, input.status, p) },
-        });
+      for (const p of profiles) {
+        await tx.userGameProfile.update({ where: { id: p.id }, data: { status: input.status } });
+        await recordStatusEvent(tx, userId, p.gameId, p.status, input.status);
+      }
     if (input.favorite !== undefined)
       await tx.userGameProfile.updateMany({
         where: { userId, gameId: { in: gameIds } },

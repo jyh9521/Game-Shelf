@@ -8,7 +8,7 @@ import type {
 import type { z } from "zod";
 import { db } from "./db";
 import { addOwnership } from "./library";
-import { playDates } from "./domain";
+import { recordStatusEvent } from "./play-events";
 import { MetadataError } from "./metadata-http";
 import { metadataService } from "./metadata-service";
 import {
@@ -34,7 +34,7 @@ type GameRow = Metadata & { id: string; updatedAt: Date; searchText: string };
 
 export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfile) {
   const effective = profile.metadata ?? game;
-  const { id, userId, gameId, status, rating, favorite, memo, startedAt, finishedAt } = profile;
+  const { id, userId, gameId, status, rating, favorite, memo } = profile;
   const { overridesJson, wishlist, wishPriority } = profile;
   return {
     ...game,
@@ -52,8 +52,6 @@ export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfi
         rating,
         favorite,
         memo,
-        startedAt,
-        finishedAt,
         wishlist,
         wishPriority,
         overridesJson: encodeLocks(lockedFields(overridesJson), effective),
@@ -118,7 +116,6 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
   const selected = metadataService().resolve(userId, input.candidates);
   const plan = planMetadataSave(input, null, new Set(), {}, selected, input.manualFields);
   const { status, rating, favorite, memo, ownership, wishlist } = input;
-  const dates = playDates(null, status, input);
   return db.$transaction(async (tx) => {
     const id = randomUUID(),
       now = new Date(),
@@ -141,7 +138,6 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
         rating,
         favorite,
         memo,
-        ...dates,
         wishlist,
         wishPriority: wishlist ? input.wishPriority : 0,
         overridesJson: encodeLocks(plan.locks, plan.values),
@@ -164,6 +160,7 @@ export async function createGame(userId: string, input: z.infer<typeof createGam
         ),
       ),
     });
+    await recordStatusEvent(tx, userId, id, null, status);
     if (ownership) await addOwnership(tx, userId, id, ownership);
     return effectiveGame(game, profile);
   });
@@ -191,7 +188,7 @@ export async function updateGame(
       input.manualFields,
     );
     const { status, rating, favorite, memo } = input;
-    const dates = playDates(profile.status, status, input);
+    await recordStatusEvent(tx, userId, id, profile.status, status);
     const changed = plan.events.length > 0,
       revision = oldRevision + Number(changed);
     const now = changed ? new Date() : effective.updatedAt;
@@ -208,7 +205,6 @@ export async function updateGame(
         rating,
         favorite,
         memo,
-        ...dates,
         overridesJson: encodeLocks(plan.locks, plan.values),
         ...(changed || !profile.metadata
           ? { metadata: { upsert: { create: data, update: data } } }

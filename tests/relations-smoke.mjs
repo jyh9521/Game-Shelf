@@ -547,6 +547,7 @@ try {
       steamLinks,
       steamIgnores,
       collections,
+      playEvents,
       ...rest
     } = v3;
     assert.deepEqual(fieldHistory, []);

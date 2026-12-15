@@ -11,6 +11,7 @@ import { api } from "@/lib/client-api";
 import { GameRelations } from "./game-relations";
 import { GameEditor } from "./game-editor";
 import { PlayJournalView } from "./play-journal";
+import { PlayTimeline } from "./play-timeline";
 import { BatchBar } from "./batch-bar";
 import { WishlistView } from "./wishlist";
 import { wishPriorityLabels } from "@/lib/wishlist-labels";
@@ -70,8 +71,6 @@ type Profile = {
   rating: number | null;
   favorite: boolean;
   memo: string;
-  startedAt: string;
-  finishedAt: string;
   wishlist: boolean;
   wishPriority: number;
   overridesJson: string;
@@ -446,8 +445,6 @@ export default function Shelf() {
         rating: f.get("rating") ? Number(f.get("rating")) : null,
         favorite: f.get("favorite") === "on",
         memo: f.get("memo"),
-        startedAt: String(f.get("startedAt") ?? "").trim(),
-        finishedAt: String(f.get("finishedAt") ?? "").trim(),
       };
       await api(
         typeof editor === "string" ? "games" : `games/${editor.id}`,
@@ -1637,16 +1634,15 @@ export default function Shelf() {
                 <p>
                   {detail.developer || "开发商未填写"} · {detail.genre || "未分类"}
                 </p>
-                {(detail.profiles[0]?.startedAt || detail.profiles[0]?.finishedAt) && (
-                  <p className="muted">
-                    {detail.profiles[0].startedAt && `开始于 ${detail.profiles[0].startedAt}`}
-                    {detail.profiles[0].startedAt && detail.profiles[0].finishedAt && " · "}
-                    {detail.profiles[0].finishedAt && `完成于 ${detail.profiles[0].finishedAt}`}
-                  </p>
-                )}
               </div>
             </div>
             <p className="preserve">{detail.description || "还没有简介。"}</p>
+            <PlayTimeline
+              key={"timeline-" + detail.id}
+              gameId={detail.id}
+              revision={detail.profiles[0]?.status ?? ""}
+              onChanged={() => reload(true)}
+            />
             <h3>{detail.profiles[0]?.wishlist ? "还没有拥有版本" : "我拥有的版本"}</h3>
             {detail.releases.flatMap((r) =>
               r.contents.map((c) => (
