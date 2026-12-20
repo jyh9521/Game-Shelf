@@ -29,3 +29,16 @@ export async function api<T>(path: string, method = "GET", data?: unknown): Prom
     throw new Error(formatApiError(response.status, value, response.headers.get("Retry-After")));
   return value;
 }
+
+/** Uploads an image file to this instance and returns its /api/media URL. */
+export async function uploadImage(file: File): Promise<string> {
+  const response = await fetch("/api/media", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/octet-stream", "x-gameshelf-request": "1" },
+    body: file,
+  });
+  const value = await response.json();
+  if (!response.ok) throw new Error(formatApiError(response.status, value, null));
+  return value.url;
+}

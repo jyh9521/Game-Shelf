@@ -2,7 +2,17 @@ import { randomUUID } from "node:crypto";
 import { parse } from "yaml";
 import { z } from "zod";
 import { db } from "./db";
-import { date, MAX_GAME_DESCRIPTION, normalize, type PlayEventKind } from "./domain";
+import {
+  availabilityValues,
+  date,
+  MAX_GAME_DESCRIPTION,
+  normalize,
+  screenshotInput,
+  storeLinkInput,
+  type PlayEventKind,
+  type Screenshot,
+  type StoreLink,
+} from "./domain";
 import { createGame } from "./game-metadata";
 import { addOwnership } from "./library";
 import { ensurePlatform } from "./platform-catalog";
@@ -35,6 +45,8 @@ const eventMap: Record<string, PlayEventKind> = {
   暂时搁置: "PAUSE",
   AFK: "DROP",
 };
+// Gallery images in the dossiers are paths on the blog site.
+export const BLOG_ORIGIN = "https://blog.blfy.cc";
 const platformAliases: Record<string, string> = {
   "ninitendo switch": "Nintendo Switch",
   "meta qusest": "Meta Quest",
@@ -62,6 +74,9 @@ export interface BlogGame {
   hltbMain: number | null;
   hltbExtras: number | null;
   hltbComplete: number | null;
+  screenshots: Screenshot[];
+  storeLinks: StoreLink[];
+  availability: string;
   aliases: string[];
 }
 
@@ -124,6 +139,36 @@ export function parseBlogGame(file: string, text: string): BlogGame {
     ? cut(str(hltb.url), 2000)
     : "";
 
+  const gallery = (data.screenshotGallery ?? {}) as { enabled?: unknown; images?: unknown };
+  const screenshots =
+    gallery.enabled === false
+      ? []
+      : list(gallery.images)
+          .map((u) => (u.startsWith("/") ? BLOG_ORIGIN + u : u))
+          .flatMap((url) => {
+            const ok = screenshotInput.safeParse({ url });
+            return ok.success ? [ok.data] : [];
+          })
+          .slice(0, 300);
+  const manual = (data.manual ?? {}) as { officialStores?: unknown; availabilityStatus?: unknown };
+  const storeLinks = (Array.isArray(manual.officialStores) ? manual.officialStores : [])
+    .flatMap((raw) => {
+      const s = (raw ?? {}) as Record<string, unknown>;
+      const ok = storeLinkInput.safeParse({
+        name: cut(str(s.name) || "商店", 100),
+        region: cut(str(s.region), 20),
+        url: str(s.url),
+        note: cut(str(s.note), 500),
+      });
+      return ok.success ? [ok.data] : [];
+    })
+    .slice(0, 50);
+  const availability = (availabilityValues as readonly string[]).includes(
+    str(manual.availabilityStatus),
+  )
+    ? str(manual.availabilityStatus)
+    : "";
+
   const original = str(meta.originalName) || str(meta.title);
   return {
     file,
@@ -147,6 +192,9 @@ export function parseBlogGame(file: string, text: string): BlogGame {
     hltbMain: hrs(snap.main),
     hltbExtras: hrs(snap.extras),
     hltbComplete: hrs(snap.completionist),
+    screenshots,
+    storeLinks,
+    availability,
     aliases: [title, original, str(meta.localizedName), str(meta.title)].filter(Boolean),
   };
 }
@@ -278,7 +326,12 @@ async function importOne(userId: string, g: BlogGame) {
   await db.$transaction(async (tx) => {
     await tx.userGameProfile.update({
       where: { userId_gameId: { userId, gameId: game.id } },
-      data: { status: g.status },
+      data: {
+        status: g.status,
+        screenshotsJson: JSON.stringify(g.screenshots),
+        storeLinksJson: JSON.stringify(g.storeLinks),
+        availability: g.availability,
+      },
     });
     for (const id of platformIds.slice(1))
       await addOwnership(tx, userId, game.id, ownership(id, false));

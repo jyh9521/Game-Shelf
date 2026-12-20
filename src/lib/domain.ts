@@ -138,6 +138,51 @@ export const ownershipInput = z
     acquiredAt: date.default(""),
   })
   .strict();
+/** Images uploaded to this instance are served from /api/media/<file>. */
+export const localMedia = /^\/api\/media\/[0-9a-f-]{36}\.(?:png|jpg|webp|gif)$/;
+export const imageUrl = (v: string) => /^https?:\/\/\S+$/.test(v) || localMedia.test(v);
+
+export const availabilityValues = ["available", "delisted", "physical-only", "free"] as const;
+export const availabilityLabels: Record<string, string> = {
+  "": "状态未知",
+  available: "可数字购买",
+  delisted: "已下架",
+  "physical-only": "仅有实体版",
+  free: "官方免费",
+};
+export const screenshotInput = z
+  .object({
+    url: text(2000).refine(imageUrl, "截图须为 http(s) 地址或本地上传的图片"),
+    caption: text(200).default(""),
+  })
+  .strict();
+export const storeLinkInput = z
+  .object({
+    name: text(100).trim().min(1, "商店名称不能为空"),
+    region: text(20).trim().default(""),
+    url: text(2000).regex(/^https?:\/\/\S+$/, "商店链接须为 http(s) 地址"),
+    note: text(500).default(""),
+  })
+  .strict();
+export const showcaseInput = z
+  .object({
+    screenshots: z.array(screenshotInput).max(300),
+    storeLinks: z.array(storeLinkInput).max(50),
+    availability: z.enum(["", ...availabilityValues]),
+  })
+  .strict();
+export type Screenshot = z.infer<typeof screenshotInput>;
+export type StoreLink = z.infer<typeof storeLinkInput>;
+/** Reads a stored JSON list column; bad data yields an empty list. */
+export function parseList<T>(json: string | undefined): T[] {
+  try {
+    const v = JSON.parse(json || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
 export const gameInput = z
   .object({
     title: text().trim().min(1),
@@ -148,7 +193,7 @@ export const gameInput = z
     publisher: text().default(""),
     genre: text().default(""),
     coverUrl: text(2000)
-      .refine((v) => !v || /^https?:\/\//.test(v), "封面须为 http(s) 地址")
+      .refine((v) => !v || imageUrl(v), "封面须为 http(s) 地址或本地上传的图片")
       .default(""),
     status: z.enum(statuses).default("UNPLAYED"),
     rating: score.nullable().default(null),

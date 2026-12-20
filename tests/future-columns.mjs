@@ -7,6 +7,9 @@ const columns = [
   ["UserGameProfile", "hltbMain", "INTEGER"],
   ["UserGameProfile", "hltbExtras", "INTEGER"],
   ["UserGameProfile", "hltbComplete", "INTEGER"],
+  ["UserGameProfile", "screenshotsJson", "TEXT NOT NULL DEFAULT '[]'"],
+  ["UserGameProfile", "storeLinksJson", "TEXT NOT NULL DEFAULT '[]'"],
+  ["UserGameProfile", "availability", "TEXT NOT NULL DEFAULT ''"],
   ["LibraryItem", "priceMinor", "INTEGER"],
   ["LibraryItem", "currency", "TEXT NOT NULL DEFAULT ''"],
   ["LibraryItem", "acquiredAt", "TEXT NOT NULL DEFAULT ''"],
@@ -28,6 +31,9 @@ export const legacyProfile = ({
   hltbMain,
   hltbExtras,
   hltbComplete,
+  screenshotsJson,
+  storeLinksJson,
+  availability,
   ...profile
 }) => profile;
 export const legacyItem = ({ priceMinor, currency, acquiredAt, ...item }) => item;

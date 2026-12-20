@@ -12,6 +12,7 @@ import {
   type Preview,
   type Selection,
 } from "@/lib/metadata-domain";
+import { uploadImage } from "@/lib/client-api";
 import { MetadataLookup, SourceLink } from "./metadata-lookup";
 import { DescriptionTranslation } from "./description-translation";
 
@@ -61,6 +62,8 @@ export function GameEditor({
     dirty: new Set(),
     staged: {},
   }));
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const stagedFields = metadataFields.filter((field) => draft.staged[field]);
   const change = (field: MetadataField, value: string) =>
     setDraft((d) => {
@@ -175,7 +178,7 @@ export function GameEditor({
               .filter((f) => f !== "description")
               .map((field) => (
                 <label key={field} className={field === "title" ? "wide" : undefined}>
-                  {field === "coverUrl" ? "封面 URL（http/https）" : fieldLabels[field]}
+                  {field === "coverUrl" ? "封面（图片链接或上传本地图片）" : fieldLabels[field]}
                   <input
                     name={field}
                     required={field === "title"}
@@ -183,6 +186,30 @@ export function GameEditor({
                     value={draft.values[field]}
                     onChange={(e) => change(field, e.target.value)}
                   />
+                  {field === "coverUrl" && (
+                    <span className="file-button small">
+                      {uploading ? "上传中…" : "上传本地封面"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        disabled={busy || uploading}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          setUploading(true);
+                          setUploadError("");
+                          uploadImage(file)
+                            .then((url) => change("coverUrl", url))
+                            .catch((err: Error) => setUploadError(err.message))
+                            .finally(() => setUploading(false));
+                        }}
+                      />
+                    </span>
+                  )}
+                  {field === "coverUrl" && uploadError && (
+                    <small className="error">{uploadError}</small>
+                  )}
                 </label>
               ))}
             <label>

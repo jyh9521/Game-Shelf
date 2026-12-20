@@ -19,7 +19,7 @@ const legacy = {
 };
 test("v3 migrates to portable v6 without trusting a Steam identity", () => {
   const backup = backupSchema.parse(legacy);
-  assert.equal(backup.schema_version, 6);
+  assert.equal(backup.schema_version, 7);
   assert.deepEqual(backup.steamLinks, []);
   assert.equal(
     backupSchema.safeParse({ ...backup, steamAccount: { steamId: "76561198000000001" } }).success,

@@ -37,6 +37,20 @@ events:
     title: 通关游戏
     note: 很好玩
   - title: 已发布汉化补丁
+screenshotGallery:
+  enabled: true
+  images:
+    - /uploads/cms/a/shot%201.png
+    - https://cdn.example.com/b.jpg
+    - javascript:alert(1)
+manual:
+  availabilityStatus: physical-only
+  officialStores:
+    - name: Steam
+      region: ''
+      url: https://store.steampowered.com/app/1/
+    - name: Bad
+      url: ftp://x
 ---
 `;
 
@@ -56,6 +70,14 @@ test("blog dossier maps to a game with timeline", () => {
   assert.equal(g.hltbUrl, "https://howlongtobeat.com/game/85276");
   assert.deepEqual([g.hltbMain, g.hltbExtras, g.hltbComplete], [16.14, 19.23, 25.22]);
   assert.equal(g.wishlist, false);
+  assert.deepEqual(
+    g.screenshots.map((x) => x.url),
+    ["https://blog.blfy.cc/uploads/cms/a/shot%201.png", "https://cdn.example.com/b.jpg"],
+  );
+  assert.deepEqual(g.storeLinks, [
+    { name: "Steam", region: "", url: "https://store.steampowered.com/app/1/", note: "" },
+  ]);
+  assert.equal(g.availability, "physical-only");
   assert.deepEqual(g.events, [
     { kind: "START", date: "2026-05-31", note: "" },
     { kind: "FINISH", date: "2026-06-05", note: "很好玩" },

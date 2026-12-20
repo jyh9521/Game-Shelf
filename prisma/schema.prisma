@@ -153,6 +153,11 @@ model UserGameProfile {
   hltbMain          Int?
   hltbExtras        Int?
   hltbComplete      Int?
+  // Screenshot gallery [{url, caption}] and official store links [{name, region, url, note}].
+  screenshotsJson   String             @default("[]")
+  storeLinksJson    String             @default("[]")
+  // "" (unknown), available, delisted, physical-only or free.
+  availability      String             @default("")
   overridesJson     String             @default("{}")
   user              User               @relation(fields: [userId], references: [id])
   game              Game               @relation(fields: [gameId], references: [id], onDelete: Cascade)

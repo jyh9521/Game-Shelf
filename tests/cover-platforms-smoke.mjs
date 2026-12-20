@@ -295,7 +295,7 @@ try {
     assert.deepEqual(outside, []);
 
     const backup = await api("backup");
-    assert.equal(backup.schema_version, 6);
+    assert.equal(backup.schema_version, 7);
     await api("backup/preview", "POST", backup);
     await api(gamePath, "DELETE");
     await api("backup/restore", "POST", backup);

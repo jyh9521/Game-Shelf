@@ -145,7 +145,7 @@ try {
       { query: bad.query.replace("qa-valid", "invalid") },
       400,
     );
-    const result = await checkSteamImport(api, 6);
+    const result = await checkSteamImport(api, 7);
     const expired = await api("steam/import/preview", "POST", {});
     await db.steamImportPreview.updateMany({ data: { expiresAt: new Date(0) } });
     await api(

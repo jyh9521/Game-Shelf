@@ -13,6 +13,7 @@ import { GameRelations } from "./game-relations";
 import { GameEditor } from "./game-editor";
 import { PlayJournalView } from "./play-journal";
 import { PlayTimeline } from "./play-timeline";
+import { GameShowcase } from "./game-showcase";
 import { BatchBar } from "./batch-bar";
 import { WishlistView } from "./wishlist";
 import { BlogImport } from "./blog-import";
@@ -37,6 +38,8 @@ import {
   formatScore,
   hltbKeys,
   hltbLabels,
+  type Screenshot,
+  type StoreLink,
 } from "@/lib/domain";
 import type { Metadata, MetadataField, Selection } from "@/lib/metadata-domain";
 type Catalog = {
@@ -81,6 +84,9 @@ type Profile = {
   memo: string;
   wishlist: boolean;
   wishPriority: number;
+  screenshots?: Screenshot[];
+  storeLinks?: StoreLink[];
+  availability?: string;
   overridesJson: string;
 };
 type Item = {
@@ -1258,9 +1264,10 @@ export default function Shelf() {
                 <span className="panel-icon">↗</span>
                 <h2>导出完整数据</h2>
                 <p>
-                  导出格式为 v6，包含游玩日期、购入价格、自定义合集、Steam
-                  关联与忽略规则、字段历史、作品关系、拥有记录及个人资料。支持恢复 v1 至 v6
-                  备份。恢复后需重新验证 Steam 账号。封面仅保存远程链接。
+                  导出格式为 v7，包含截图相册与商店链接、游玩日期、购入价格、自定义合集、Steam
+                  关联与忽略规则、字段历史、作品关系、拥有记录及个人资料。支持恢复 v1 至 v7
+                  备份。恢复后需重新验证 Steam 账号。本地上传的图片只保存地址，文件在数据目录
+                  uploads 文件夹中，请随 appdata 一起备份。
                 </p>
                 <button
                   className="primary"
@@ -1316,7 +1323,7 @@ export default function Shelf() {
                     </strong>
                     {preview.migratedFrom && (
                       <p>
-                        v{preview.migratedFrom} 备份将迁移为 v6，保留原有资料。
+                        v{preview.migratedFrom} 备份将迁移为 v7，保留原有资料。
                         {preview.migratedFrom === 1 && "作品关系初始为空。"}
                       </p>
                     )}
@@ -1666,6 +1673,12 @@ export default function Shelf() {
               </div>
             </div>
             <p className="preserve">{detail.description || "还没有简介。"}</p>
+            <GameShowcase
+              key={"showcase-" + detail.id}
+              gameId={detail.id}
+              profile={detail.profiles[0]}
+              onChanged={async () => setDetail(await api<Game>(`games/${detail.id}`))}
+            />
             <PlayTimeline
               key={"timeline-" + detail.id}
               gameId={detail.id}

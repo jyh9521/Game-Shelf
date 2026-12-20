@@ -30,7 +30,18 @@ const legacyShape = () => {
   return {
     ...b,
     profiles: b.profiles.map(
-      ({ wishlist, wishPriority, hltbUrl, hltbMain, hltbExtras, hltbComplete, ...p }) => p,
+      ({
+        wishlist,
+        wishPriority,
+        hltbUrl,
+        hltbMain,
+        hltbExtras,
+        hltbComplete,
+        screenshots,
+        storeLinks,
+        availability,
+        ...p
+      }) => p,
     ),
     items: b.items.map(({ priceMinor, currency, acquiredAt, ...i }) => i),
   };
@@ -59,7 +70,7 @@ test("v4 keeps its Steam links when upgraded to v6", () => {
 test("v6 keeps play events and prices; v5 gains empty values and rejects them", () => {
   const b = sample();
   validateReferences(b);
-  assert.equal(b.schema_version, 6);
+  assert.equal(b.schema_version, 7);
   assert.deepEqual(
     b.profiles.filter((p) => p.hltbMain !== null).map((p) => [p.gameId, p.hltbMain]),
     [["lantern", 360]],
@@ -85,7 +96,7 @@ test("v6 keeps play events and prices; v5 gains empty values and rejects them", 
     );
   }
   const v5 = backupSchema.parse({ ...legacyShape(), schema_version: 5 });
-  assert.equal(v5.schema_version, 6);
+  assert.equal(v5.schema_version, 7);
   assert.deepEqual(
     [v5.items[0].priceMinor, v5.items[0].currency, v5.profiles[0].wishlist, v5.playEvents],
     [null, "", false, []],

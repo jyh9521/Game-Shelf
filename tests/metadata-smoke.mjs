@@ -582,7 +582,7 @@ try {
     );
     assert.equal(manual.title, "QA API 失败后仍可手填");
     const v3 = await get("backup");
-    assert.equal(v3.schema_version, 6);
+    assert.equal(v3.schema_version, 7);
     assert.ok(v3.fieldHistory.some((e) => e.action === "UNLOCK" && e.field === "description"));
     assert.ok(
       v3.fieldHistory.some((e) => e.field === "coverUrl" && e.source?.provider === "steamgriddb"),

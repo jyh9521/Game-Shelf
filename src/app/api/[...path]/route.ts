@@ -16,6 +16,7 @@ import { handleMetadata } from "@/server/api/metadata";
 import { handleGames } from "@/server/api/games";
 import { handleLibrary } from "@/server/api/library";
 import { handleBackup } from "@/server/api/backup";
+import { handleMedia } from "@/server/api/media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ const userHandlers: Handler<UserContext>[] = [
   handleSteam,
   handleCollections,
   handleMetadata,
+  handleMedia,
   handleGames,
   handleLibrary,
   handleBackup,

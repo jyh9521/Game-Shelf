@@ -9,6 +9,12 @@ import {
   score,
   fromStoredScore,
   toStoredScore,
+  parseList,
+  screenshotInput,
+  showcaseInput,
+  storeLinkInput,
+  type Screenshot,
+  type StoreLink,
 } from "./domain";
 import { hashToken } from "./auth";
 import {
@@ -203,6 +209,22 @@ const backupV6 = backupV5
       .max(300000),
   })
   .strict();
+const backupV7 = backupV6
+  .extend({
+    schema_version: z.literal(7),
+    profiles: z
+      .array(
+        backupV6.shape.profiles.element
+          .extend({
+            screenshots: z.array(screenshotInput).max(300),
+            storeLinks: z.array(storeLinkInput).max(50),
+            availability: showcaseInput.shape.availability,
+          })
+          .strict(),
+      )
+      .max(100000),
+  })
+  .strict();
 function validateLocks(
   b: Pick<z.infer<typeof backupV3>, "games" | "profiles">,
   ctx: z.RefinementCtx,
@@ -233,13 +255,14 @@ export const backupSchema = z
     backupV4,
     backupV5,
     backupV6,
+    backupV7,
   ])
   .superRefine((b, ctx) => {
     if ("fieldHistory" in b) validateLocks(b, ctx);
   })
   .transform((b) => ({
     ...b,
-    schema_version: 6 as const,
+    schema_version: 7 as const,
     // Before v6 ratings were 1-5 stars; they become the 0-10 score (4 stars -> 8).
     profiles: b.profiles.map((p) => ({
       wishlist: false,
@@ -248,6 +271,9 @@ export const backupSchema = z
       hltbMain: null as number | null,
       hltbExtras: null as number | null,
       hltbComplete: null as number | null,
+      screenshots: [] as Screenshot[],
+      storeLinks: [] as StoreLink[],
+      availability: "" as z.infer<typeof showcaseInput.shape.availability>,
       ...p,
       rating: b.schema_version < 6 && p.rating !== null ? p.rating * 2 : p.rating,
     })),
@@ -399,7 +425,7 @@ export async function exportBackup(userId: string): Promise<Backup> {
     const gamesByProfile = new Map(profiles.map((p) => [p.id, p.gameId]));
     return backupSchema.parse({
       format: "gameshelf",
-      schema_version: 6,
+      schema_version: 7,
       exportedAt: new Date().toISOString(),
       platforms: await tx.platform.findMany(),
       stores: await tx.store.findMany(),
@@ -416,8 +442,10 @@ export async function exportBackup(userId: string): Promise<Backup> {
       editions,
       items: items.map(({ userId, ...i }) => ({ ...i, createdAt: i.createdAt.toISOString() })),
       contents,
-      profiles: profiles.map(({ userId, metadata, ...p }) => ({
+      profiles: profiles.map(({ userId, metadata, screenshotsJson, storeLinksJson, ...p }) => ({
         ...p,
+        screenshots: parseList<Screenshot>(screenshotsJson),
+        storeLinks: parseList<StoreLink>(storeLinksJson),
         rating: fromStoredScore(p.rating),
         overridesJson: encodeLocks(
           lockedFields(p.overridesJson),
@@ -485,8 +513,19 @@ export async function restoreBackup(b: Backup, userId: string) {
   };
   const importId = hashToken(userId + JSON.stringify(canonical({ ...b, exportedAt: "" })));
   const compatibleIds = [importId];
-  // Files from older versions gain empty play dates and prices; keep their original identity.
+  // Files from older versions gain empty fields; keep their original identity.
+  const fitsV6 = b.profiles.every(
+    (p) => !p.screenshots.length && !p.storeLinks.length && !p.availability,
+  );
+  const v6 = {
+    ...b,
+    schema_version: 6,
+    profiles: b.profiles.map(({ screenshots, storeLinks, availability, ...p }) => p),
+  };
+  if (fitsV6)
+    compatibleIds.push(hashToken(userId + JSON.stringify(canonical({ ...v6, exportedAt: "" }))));
   const fitsV5 =
+    fitsV6 &&
     !b.playEvents.length &&
     b.profiles.every(
       (p) =>
@@ -499,11 +538,11 @@ export async function restoreBackup(b: Backup, userId: string) {
         (p.rating === null || (p.rating >= 2 && Number.isInteger(p.rating / 2))),
     ) &&
     b.items.every((i) => i.priceMinor === null && !i.currency && !i.acquiredAt);
-  const { playEvents: _events, ...withoutEvents } = b;
+  const { playEvents: _events, ...withoutEvents } = v6;
   const v5 = {
     ...withoutEvents,
     schema_version: 5,
-    profiles: b.profiles.map(
+    profiles: v6.profiles.map(
       ({ wishlist, wishPriority, hltbUrl, hltbMain, hltbExtras, hltbComplete, ...p }) => ({
         ...p,
         rating: p.rating === null ? null : p.rating / 2,
@@ -569,7 +608,13 @@ export async function restoreBackup(b: Backup, userId: string) {
       await tx.libraryItem.createMany({ data: b.items.map((i) => ({ ...i, userId })) });
       await tx.libraryItemContent.createMany({ data: b.contents });
       await tx.userGameProfile.createMany({
-        data: b.profiles.map((p) => ({ ...p, rating: toStoredScore(p.rating), userId })),
+        data: b.profiles.map(({ screenshots, storeLinks, ...p }) => ({
+          ...p,
+          rating: toStoredScore(p.rating),
+          screenshotsJson: JSON.stringify(screenshots),
+          storeLinksJson: JSON.stringify(storeLinks),
+          userId,
+        })),
       });
       await tx.userGameMetadata.createMany({
         data: b.profiles.map((p) => {

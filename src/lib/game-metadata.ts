@@ -9,7 +9,15 @@ import type { z } from "zod";
 import { db } from "./db";
 import { addOwnership } from "./library";
 import { recordStatusEvent } from "./play-events";
-import { fromStoredScore, toStoredScore, toHours, toMinutes } from "./domain";
+import {
+  fromStoredScore,
+  parseList,
+  toStoredScore,
+  toHours,
+  toMinutes,
+  type Screenshot,
+  type StoreLink,
+} from "./domain";
 import { MetadataError } from "./metadata-http";
 import { metadataService } from "./metadata-service";
 import {
@@ -71,6 +79,9 @@ export function effectiveGame<T extends GameRow>(game: T, profile: PersonalProfi
         hltbMain: toHours(profile.hltbMain),
         hltbExtras: toHours(profile.hltbExtras),
         hltbComplete: toHours(profile.hltbComplete),
+        screenshots: parseList<Screenshot>(profile.screenshotsJson),
+        storeLinks: parseList<StoreLink>(profile.storeLinksJson),
+        availability: profile.availability,
         overridesJson: encodeLocks(lockedFields(overridesJson), effective),
       },
     ],
